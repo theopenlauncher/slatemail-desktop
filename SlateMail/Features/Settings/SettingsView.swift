@@ -1,6 +1,7 @@
 import SwiftUI
 import SlateMailDomain
 import SlateMailDesignSystem
+import SlateMailPersistence
 import SlateMailSettings
 
 struct SettingsView: View {
@@ -264,10 +265,7 @@ private struct PrivacySettingsPane: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            Section("Stored data") {
-                MilestoneNotice(milestone: 2, title: "Encrypted local storage",
-                                message: "Email, summaries and tasks will be stored in an encrypted database whose key is kept in your Keychain, with controls to delete AI-generated data or erase everything.")
-            }
+            StoredDataSection()
         }
         .formStyle(.grouped)
     }
@@ -285,6 +283,59 @@ private struct PrivacySettingsPane: View {
         case .good: SlateColor.success
         case .attention: SlateColor.warning
         case .neutral: SlateColor.textSecondary
+        }
+    }
+}
+
+private struct StoredDataSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var confirmsDeleteAI = false
+    @State private var confirmsErase = false
+
+    var body: some View {
+        Section {
+            if let error = environment.storageError {
+                Label(error.localizedDescription, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(SlateColor.danger)
+                if error.isUnrecoverable {
+                    Text("Erasing local data lets SlateMail start fresh. Your email stays on your provider's servers and will sync again once an account is connected.")
+                        .font(SlateFont.caption)
+                        .foregroundStyle(SlateColor.textSecondary)
+                }
+            } else {
+                let stats = environment.storageStatistics
+                KeyValueRow("Encryption", value: "SQLCipher, key in your Keychain", systemImage: "lock.fill", tint: SlateColor.success)
+                KeyValueRow("Messages", value: stats.messageCount.formatted())
+                KeyValueRow("Downloaded attachments", value: stats.downloadedAttachmentCount.formatted())
+                KeyValueRow("AI-generated items", value: stats.aiItemCount.formatted())
+                Text("Local data is excluded from Time Machine backups.")
+                    .font(SlateFont.caption)
+                    .foregroundStyle(SlateColor.textSecondary)
+            }
+            if let message = environment.dataControlError {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(SlateColor.danger)
+            }
+            HStack {
+                Button("Delete AI-Generated Data…") { confirmsDeleteAI = true }
+                    .disabled(environment.database == nil || environment.storageStatistics.aiItemCount == 0)
+                Spacer()
+                Button("Erase All Local Data…", role: .destructive) { confirmsErase = true }
+                    .disabled(environment.storageLocation == nil)
+            }
+        } header: {
+            Text("Stored on this Mac")
+        }
+        .onAppear { environment.refreshStorageStatistics() }
+        .confirmationDialog("Delete all AI-generated data?", isPresented: $confirmsDeleteAI) {
+            Button("Delete", role: .destructive) { environment.deleteAIGeneratedData() }
+        } message: {
+            Text("Summaries, extracted tasks, deadlines, events, follow-ups and briefings are permanently deleted from this Mac. Your email is not affected.")
+        }
+        .confirmationDialog("Erase all local data?", isPresented: $confirmsErase) {
+            Button("Erase", role: .destructive) { environment.eraseAllLocalData() }
+        } message: {
+            Text("All email cached on this Mac, downloaded attachments, AI-generated data and the encryption key are permanently deleted. This can't be undone. Email on your provider's servers is not affected.")
         }
     }
 }

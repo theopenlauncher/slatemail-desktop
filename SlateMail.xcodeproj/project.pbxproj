@@ -10,6 +10,8 @@
 		5A7E0000000000000000B000 /* SlateMailDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D000 /* SlateMailDomain */; };
 		5A7E0000000000000000B001 /* SlateMailDesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D001 /* SlateMailDesignSystem */; };
 		5A7E0000000000000000B002 /* SlateMailSettings in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D002 /* SlateMailSettings */; };
+		5A7E0000000000000000B003 /* SlateMailSecurity in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D003 /* SlateMailSecurity */; };
+		5A7E0000000000000000B004 /* SlateMailPersistence in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D004 /* SlateMailPersistence */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,6 +34,8 @@
 				5A7E0000000000000000B000 /* SlateMailDomain in Frameworks */,
 				5A7E0000000000000000B001 /* SlateMailDesignSystem in Frameworks */,
 				5A7E0000000000000000B002 /* SlateMailSettings in Frameworks */,
+				5A7E0000000000000000B003 /* SlateMailSecurity in Frameworks */,
+				5A7E0000000000000000B004 /* SlateMailPersistence in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -77,6 +81,8 @@
 				5A7E0000000000000000D000 /* SlateMailDomain */,
 				5A7E0000000000000000D001 /* SlateMailDesignSystem */,
 				5A7E0000000000000000D002 /* SlateMailSettings */,
+				5A7E0000000000000000D003 /* SlateMailSecurity */,
+				5A7E0000000000000000D004 /* SlateMailPersistence */,
 			);
 			productName = SlateMail;
 			productReference = E8EC507E30BF12FC001AE9E7 /* SlateMail.app */;
@@ -366,6 +372,14 @@
 		5A7E0000000000000000D002 /* SlateMailSettings */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SlateMailSettings;
+		};
+		5A7E0000000000000000D003 /* SlateMailSecurity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailSecurity;
+		};
+		5A7E0000000000000000D004 /* SlateMailPersistence */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailPersistence;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

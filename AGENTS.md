@@ -39,8 +39,15 @@ Packages/SlateMailKit/     Local Swift package: every platform-independent and r
   Sources/SlateMailDomain        Pure value types and protocols. No UI, no I/O.
   Sources/SlateMailDesignSystem  Design tokens and reusable SwiftUI components.
   Sources/SlateMailSettings      Preference storage and system integration services.
+  Sources/SlateMailSecurity      Keychain, database key, encrypted file storage.
+  Sources/SlateMailPersistence   Encrypted GRDB/SQLCipher database, migrations, stores.
   Tests/                         Unit tests (swift-testing)
+Packages/GRDB/             Vendored GRDB configured for SQLCipher. Never edit by hand; regenerate with Scripts/vendor-grdb.sh
+Scripts/                   Maintenance scripts
 ```
+
+Database rules: never edit a shipped migration; add a new numbered one. Every AI-derived table records provider, model
+and (where relevant) locality, and must be added to `Schema.aiDerivedTables` so "Delete AI-Generated Data" covers it.
 
 New modules (Persistence, Security, Email, AI, provider integrations) are added to `SlateMailKit`
 in the milestone that needs them, never before. Do not create empty folders or speculative abstractions.
@@ -70,7 +77,7 @@ in the milestone that needs them, never before. Do not create empty folders or s
 
 ```bash
 xcodebuild -project SlateMail.xcodeproj -scheme SlateMail -destination 'platform=macOS' build
-swift test --package-path Packages/SlateMailKit
+swift test --package-path Packages/SlateMailKit --disable-keychain   # --disable-keychain: SwiftPM credential lookup only
 ```
 
 ## Working method

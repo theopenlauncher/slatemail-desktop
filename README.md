@@ -4,7 +4,7 @@
 
 SlateMail is a native macOS email companion. It connects directly to your email account and adds an AI layer for understanding your mail: summaries, a morning briefing, tasks and follow-ups, and an assistant you can question. AI runs locally by default. SlateMail does not replace your email provider, and there is no SlateMail server or account.
 
-> Status: early development. Milestone 1 (app shell and design system) is implemented. Email sync and AI are not connected yet. See [ROADMAP.md](ROADMAP.md).
+> Status: early development. Milestones 1–2 (app shell, design system, encrypted local storage) are implemented. Email sync and AI are not connected yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Requirements
 
@@ -36,14 +36,17 @@ In Xcode: *Product → Scheme → Edit Scheme → Run → Arguments* → add `-S
 ## Tests
 
 ```bash
-swift test --package-path Packages/SlateMailKit
+swift test --package-path Packages/SlateMailKit --disable-keychain
 ```
+
+`--disable-keychain` only stops SwiftPM from looking up GitHub credentials when it downloads the SQLCipher binary. The Keychain tests still use the real Keychain.
 
 ## Project layout
 
 ```
 SlateMail/                  App target: App/ (composition, scenes, menus) and Features/
-Packages/SlateMailKit/      Domain, DesignSystem and Settings modules plus tests
+Packages/SlateMailKit/      Domain, DesignSystem, Settings, Security, Persistence modules plus tests
+Packages/GRDB/              Vendored GRDB.swift configured for SQLCipher (see VENDORED.md)
 AGENTS.md                   Rules for contributors and coding agents
 ARCHITECTURE.md             Layers, decisions, data model, sync, AI and security design
 DESIGN.md                   Visual and interaction specification
@@ -70,4 +73,4 @@ SlateMail signs in to Gmail with your own Google Cloud OAuth client. Nothing goe
 - No SlateMail servers, accounts, analytics or telemetry.
 - AI is local by default (Jan, Ollama, LM Studio, Apple Foundation Models). Cloud AI (OpenRouter) is used only if you enable it and consent to a disclosure of what leaves your Mac.
 - Your email provider still handles sign-in and sync, as with any mail app.
-- Local data will be stored in an encrypted database whose key lives in your Keychain (Milestone 2).
+- Local data is stored in a SQLCipher-encrypted database whose key lives in your Keychain. It's excluded from Time Machine, and you can delete AI data or erase everything from Settings → Privacy.

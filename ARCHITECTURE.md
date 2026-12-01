@@ -1,6 +1,6 @@
 # SlateMail Architecture
 
-Status: Milestone 1 is implemented. Sections marked *(planned, Mn)* describe the design that later
+Status: Milestones 1–2 are implemented. Sections marked *(planned, Mn)* describe the design that later
 milestones will implement. They are commitments of direction, not descriptions of existing code.
 
 ## 1. Goals that shape the architecture
@@ -23,7 +23,7 @@ milestones will implement. They are commitments of direction, not descriptions o
 | Language | Swift 6, strict concurrency | Data-race safety for sync and AI pipelines. |
 | UI | SwiftUI, AppKit only where needed | Native look and behaviour; no WebView UI. Email HTML bodies will need a sandboxed `WKWebView` *for message rendering only* (M3). It will block remote content by default. |
 | Modules | Local Swift package `SlateMailKit` | The compiler enforces layer boundaries; modules are reusable by a future iOS target; logic is testable with `swift test`. |
-| Persistence | GRDB + SQLCipher *(M2)* | Whole-database encryption, including the FTS search index, summaries and tasks. GRDB provides migrations, WAL and concurrency. These are the only planned third-party dependencies. |
+| Persistence | GRDB 7.12.1 + SQLCipher 4.20 (community) | Whole-database encryption, including the FTS5 search index, summaries and tasks. GRDB provides migrations, WAL and concurrency. GRDB has no SwiftPM option for SQLCipher, so it is **vendored** in `Packages/GRDB` with only its Package.swift rewritten (`Scripts/vendor-grdb.sh`, see `Packages/GRDB/VENDORED.md`). SQLCipher.swift is a binary xcframework from Zetetic. These are the only third-party dependencies. |
 | Secrets | Keychain Services | API keys, OAuth refresh tokens and the database key. |
 | Gmail transport | Gmail REST API *(M3)* | `history.list` gives reliable incremental sync. Labels map directly. OAuth with PKCE via `ASWebAuthenticationSession`. |
 | Distribution | Personal use for now, App Sandbox **on** | Keeps Developer ID or Mac App Store open with no rework. Entitlement: outgoing network client. |
@@ -43,10 +43,9 @@ milestones will implement. They are commitments of direction, not descriptions o
 │   SlateMailDesignSystem  tokens + components (SwiftUI)       │
 │   SlateMailSettings      PreferencesStore, LaunchAtLogin     │
 │   SlateMailDomain        value types + protocols (no I/O)    │
+│   SlateMailSecurity      Keychain, DB key, encrypted files   │
+│   SlateMailPersistence   GRDB/SQLCipher, migrations, stores  │
 │   — planned —                                                │
-│   SlateMailSecurity      Keychain, key management       (M2) │
-│   SlateMailPersistence   GRDB/SQLCipher, migrations,         │
-│                          repositories                   (M2) │
 │   SlateMailEmail         MailProvider protocol, sync engine  │
 │   SlateMailGmail         Gmail implementation           (M3) │
 │   SlateMailAI            AIProvider protocol, context        │
@@ -88,9 +87,9 @@ Tests and previews build their own environments with fakes.
   (Domain). It always reflects what is actually configured. Today that means no account connected,
   no AI provider configured, and no email content stored or sent anywhere.
 
-## 6. Data model *(planned, M2)*
+## 6. Data model (M2)
 
-SQLite (SQLCipher) schema, created by numbered GRDB migrations from day one:
+SQLite (SQLCipher) schema, created by numbered GRDB migrations (`Schema.swift`, migration `v1-initial`). Column names are camelCase in the actual schema. IDs are deterministic (`StableID`: percent-encoded account + provider ID), so re-syncing updates rows instead of duplicating them, and unique constraints back this up.
 
 - `account` (id, provider, email, display_name, created_at, sync_state_json)
 - `folder` (id, account_id, provider_id, name, kind[inbox/sent/…/label], unread_count)
@@ -110,19 +109,29 @@ SQLite (SQLCipher) schema, created by numbered GRDB migrations from day one:
 Every AI-derived row records the provider, model and locality that produced it. Users can delete all
 AI-derived data in one action without touching mail.
 
-## 7. Security *(planned, M2)*
+## 7. Security (M2)
 
-- Database key: 256-bit random key generated with `SecRandomCopyBytes`, stored in Keychain as a
-  generic password (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not synchronised).
-- Database file in the app container's Application Support. WAL and SHM files are encrypted by SQLCipher too.
-- Attachments: written to `Application Support/Attachments` and sealed with CryptoKit AES-GCM using
-  a key derived from the database key (HKDF). They are decrypted to a temp file only while open, and the temp file is deleted afterwards.
-- Logs: `os.Logger` with private interpolation. No email content at `.public`.
-- Backups: the database is excluded from Time Machine by default, because it is a re-downloadable cache plus derived data.
-- Key deletion = "Erase all local data": delete the Keychain key, then the database and attachments.
-- Risk to verify in M2: the exact packaging of GRDB with SQLCipher under SwiftPM. If no clean
-  SPM route exists, the fallback is GRDB's SQLCipher configuration against the official
-  SQLCipher SPM package. The trade-offs will be documented before choosing.
+- **Database key:** 256-bit random key (`SecRandomCopyBytes`), stored in the Keychain as a generic password
+  (service `xyz.elipseday.slatemail`, account `database-key.v1`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`,
+  never synchronised). It is passed to SQLCipher as a raw key (`x'…'`), so there is no PBKDF2 passphrase derivation.
+- **Database:** `~/Library/Containers/xyz.elipseday.slatemail-desktop/Data/Library/Application Support/SlateMail/slatemail.sqlite`.
+  WAL and SHM files are encrypted by SQLCipher as well. `PRAGMA secure_delete = ON` zeroes deleted content.
+  The folder is excluded from Time Machine.
+- **Failure modes:** a missing key for an existing database (`keyMissingForExistingDatabase`) or a key that doesn't decrypt
+  (`cannotDecrypt`) are unrecoverable by design. The app shows an alert at launch, and Settings → Privacy offers
+  "Erase All Local Data". Mail can be re-synced from the provider. AI-derived data is lost.
+- **Attachments:** `EncryptedFileStore` seals files with AES-GCM under an HKDF-SHA256 subkey of the database key.
+  Tampering is detected. Path traversal in identifiers is rejected. Decrypted temp files for opening attachments come with M3.
+- **Logs:** `os.Logger` only, with no email content. GRDB `publicStatementArguments` stays `false`.
+- **Data controls (Settings → Privacy):** "Delete AI-Generated Data" clears every AI-derived table and keeps mail.
+  "Erase All Local Data" closes the database, deletes the folder (database and attachments), then destroys the key.
+  Both are tested.
+- **Preferences:** remain in `UserDefaults` (non-sensitive UI settings only; see §5).
+- **Known limitation:** the Keychain item uses the legacy file-based keychain, because the data-protection keychain needs a
+  signing team and access-group entitlement. With ad-hoc "Sign to Run Locally" builds, macOS may ask for Keychain access
+  after a rebuild changes the code signature. Setting a development team removes this. Revisit when distribution is chosen.
+- **Not encrypted in memory:** SQLCipher `cipher_memory_security` is off (the default) for performance, so decrypted pages
+  live in process memory while the app runs.
 
 ## 8. Email sync *(planned, M3)*
 
