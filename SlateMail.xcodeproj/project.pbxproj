@@ -6,14 +6,20 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5A7E0000000000000000B000 /* SlateMailDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D000 /* SlateMailDomain */; };
+		5A7E0000000000000000B001 /* SlateMailDesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D001 /* SlateMailDesignSystem */; };
+		5A7E0000000000000000B002 /* SlateMailSettings in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D002 /* SlateMailSettings */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
-		E8EC507E30BF12FC001AE9E7 /* slatemail-desktop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "slatemail-desktop.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E8EC507E30BF12FC001AE9E7 /* SlateMail.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SlateMail.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		E8EC508030BF12FC001AE9E7 /* slatemail-desktop */ = {
+		E8EC508030BF12FC001AE9E7 /* SlateMail */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "slatemail-desktop";
+			path = SlateMail;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -23,6 +29,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A7E0000000000000000B000 /* SlateMailDomain in Frameworks */,
+				5A7E0000000000000000B001 /* SlateMailDesignSystem in Frameworks */,
+				5A7E0000000000000000B002 /* SlateMailSettings in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -32,7 +41,7 @@
 		E8EC507530BF12FC001AE9E7 = {
 			isa = PBXGroup;
 			children = (
-				E8EC508030BF12FC001AE9E7 /* slatemail-desktop */,
+				E8EC508030BF12FC001AE9E7 /* SlateMail */,
 				E8EC507F30BF12FC001AE9E7 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -40,7 +49,7 @@
 		E8EC507F30BF12FC001AE9E7 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				E8EC507E30BF12FC001AE9E7 /* slatemail-desktop.app */,
+				E8EC507E30BF12FC001AE9E7 /* SlateMail.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +57,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		E8EC507D30BF12FC001AE9E7 /* slatemail-desktop */ = {
+		E8EC507D30BF12FC001AE9E7 /* SlateMail */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = E8EC508930BF12FD001AE9E7 /* Build configuration list for PBXNativeTarget "slatemail-desktop" */;
+			buildConfigurationList = E8EC508930BF12FD001AE9E7 /* Build configuration list for PBXNativeTarget "SlateMail" */;
 			buildPhases = (
 				E8EC507A30BF12FC001AE9E7 /* Sources */,
 				E8EC507B30BF12FC001AE9E7 /* Frameworks */,
@@ -61,13 +70,16 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				E8EC508030BF12FC001AE9E7 /* slatemail-desktop */,
+				E8EC508030BF12FC001AE9E7 /* SlateMail */,
 			);
-			name = "slatemail-desktop";
+			name = SlateMail;
 			packageProductDependencies = (
+				5A7E0000000000000000D000 /* SlateMailDomain */,
+				5A7E0000000000000000D001 /* SlateMailDesignSystem */,
+				5A7E0000000000000000D002 /* SlateMailSettings */,
 			);
-			productName = "slatemail-desktop";
-			productReference = E8EC507E30BF12FC001AE9E7 /* slatemail-desktop.app */;
+			productName = SlateMail;
+			productReference = E8EC507E30BF12FC001AE9E7 /* SlateMail.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -85,7 +97,7 @@
 					};
 				};
 			};
-			buildConfigurationList = E8EC507930BF12FC001AE9E7 /* Build configuration list for PBXProject "slatemail-desktop" */;
+			buildConfigurationList = E8EC507930BF12FC001AE9E7 /* Build configuration list for PBXProject "SlateMail" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -94,12 +106,15 @@
 			);
 			mainGroup = E8EC507530BF12FC001AE9E7;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5A7E0000000000000000C001 /* XCLocalSwiftPackageReference "Packages/SlateMailKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E8EC507F30BF12FC001AE9E7 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				E8EC507D30BF12FC001AE9E7 /* slatemail-desktop */,
+				E8EC507D30BF12FC001AE9E7 /* SlateMail */,
 			);
 		};
 /* End PBXProject section */
@@ -178,7 +193,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -235,7 +250,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -252,9 +267,12 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = SlateMail;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -269,7 +287,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -282,9 +300,12 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = SlateMail;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -299,14 +320,14 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		E8EC507930BF12FC001AE9E7 /* Build configuration list for PBXProject "slatemail-desktop" */ = {
+		E8EC507930BF12FC001AE9E7 /* Build configuration list for PBXProject "SlateMail" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				E8EC508730BF12FD001AE9E7 /* Debug */,
@@ -315,7 +336,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		E8EC508930BF12FD001AE9E7 /* Build configuration list for PBXNativeTarget "slatemail-desktop" */ = {
+		E8EC508930BF12FD001AE9E7 /* Build configuration list for PBXNativeTarget "SlateMail" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				E8EC508A30BF12FD001AE9E7 /* Debug */,
@@ -325,6 +346,28 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		5A7E0000000000000000C001 /* XCLocalSwiftPackageReference "Packages/SlateMailKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/SlateMailKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5A7E0000000000000000D000 /* SlateMailDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailDomain;
+		};
+		5A7E0000000000000000D001 /* SlateMailDesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailDesignSystem;
+		};
+		5A7E0000000000000000D002 /* SlateMailSettings */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailSettings;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = E8EC507630BF12FC001AE9E7 /* Project object */;
 }

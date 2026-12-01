@@ -1,0 +1,15 @@
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcscmblueprint
+*.moved-aside
+.swiftpm/
+Packages/*/.build/
+
+# macOS
+.DS_Store
+
+# Local secrets and configuration (never commit)
+Config/Secrets.xcconfig
+*.local.xcconfig
