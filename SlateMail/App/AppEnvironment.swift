@@ -84,7 +84,7 @@ final class AppEnvironment {
                 // Filled at build time from GOOGLE_OAUTH_CLIENT_ID in Config/Secrets.xcconfig.
                 clientID: Bundle.main.object(forInfoDictionaryKey: "GoogleOAuthClientID") as? String,
                 secretStore: secrets,
-                authenticator: SystemWebAuthenticator()),
+                authenticator: BrowserWebAuthenticator(router: .shared)),
             storageLocation: location,
             keyProvider: DatabaseKeyProvider(store: secrets),
             previewContent: PreviewContent.fromLaunchArguments())

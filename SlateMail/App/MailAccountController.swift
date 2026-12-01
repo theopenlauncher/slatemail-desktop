@@ -117,6 +117,20 @@ final class MailAccountController {
 
     // MARK: Connect / disconnect
 
+    @ObservationIgnored private var connectTask: Task<Void, Never>?
+
+    /// Starts sign-in in the default browser. `cancelConnect()` stops waiting for it.
+    func beginConnect() {
+        connectTask?.cancel()
+        connectTask = Task { await connect() }
+    }
+
+    /// Stops waiting for the browser (the user closed the tab or changed their mind).
+    func cancelConnect() {
+        connectTask?.cancel()
+        connectTask = nil
+    }
+
     func connect() async {
         guard let oauthConfiguration else {
             connectionError = configurationError

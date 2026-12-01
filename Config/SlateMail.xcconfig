@@ -1,11 +1,15 @@
 // SlateMail app target build settings (checked in).
 //
-// Local secrets go in Config/Secrets.xcconfig, which is gitignored. Create it with:
+// Local secrets go in Config/Secrets.xcconfig, which is gitignored. Create it with both lines:
 //   GOOGLE_OAUTH_CLIENT_ID = 1234567890-abc.apps.googleusercontent.com
+//   GOOGLE_OAUTH_REVERSED_CLIENT_ID = com.googleusercontent.apps.1234567890-abc
+// The reversed ID is registered as the app's URL scheme, so the browser can return to SlateMail after sign-in.
+// (xcconfig can't rearrange strings, so it's spelled out; SlateMail checks at sign-in that the two match.)
 // The value is written into Info.plist (key GoogleOAuthClientID) at build time. An OAuth client ID for an
 // installed app is not a secret in the cryptographic sense, but it identifies your personal Google Cloud
 // project, so it stays out of the repository.
 
 GOOGLE_OAUTH_CLIENT_ID =
+GOOGLE_OAUTH_REVERSED_CLIENT_ID =
 
 #include? "Secrets.xcconfig"

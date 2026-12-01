@@ -61,7 +61,7 @@ Known issues:
 
 Done:
 - **OAuth client decision.** Google's current guidance for macOS is an **iOS**-type OAuth client: no secret, a
-  reversed-client-ID redirect, and PKCE. It is driven by `ASWebAuthenticationSession`. The earlier "unconfirmed" README
+  reversed-client-ID redirect, and PKCE. Sign-in originally used `ASWebAuthenticationSession`. At the user's request it now opens in the default browser and returns through the registered URL scheme. The earlier "unconfirmed" README
   step was right, and the README now explains why and gives the full console walkthrough. Scope: `gmail.readonly` only.
 - **Build wiring:** `Config/SlateMail.xcconfig` (base configuration) `#include?`s the gitignored `Config/Secrets.xcconfig`.
   `GOOGLE_OAUTH_CLIENT_ID` flows into Info.plist through `Config/SlateMail-Info.plist`. Verified by building with a test ID

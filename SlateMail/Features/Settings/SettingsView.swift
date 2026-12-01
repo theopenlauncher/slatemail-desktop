@@ -163,7 +163,7 @@ private struct AccountsSettingsPane: View {
                 Text(reason)
                     .foregroundStyle(SlateColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Reconnect…") { Task { await mail.connect() } }
+                Button("Reconnect…") { mail.beginConnect() }
                     .disabled(mail.isConnecting || mail.configurationError != nil)
             }
         }
@@ -174,7 +174,12 @@ private struct AccountsSettingsPane: View {
                 .foregroundStyle(SlateColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        if mail.isConnecting { ProgressView("Waiting for Google sign-in…").controlSize(.small) }
+        if mail.isConnecting {
+            HStack(spacing: SlateSpacing.s) {
+                ProgressView("Waiting for Google sign-in in your browser…").controlSize(.small)
+                Button("Cancel") { mail.cancelConnect() }
+            }
+        }
         if mail.isDisconnecting { ProgressView("Disconnecting…").controlSize(.small) }
     }
 
@@ -182,9 +187,12 @@ private struct AccountsSettingsPane: View {
     private func gmailConnectRows(_ mail: MailAccountController) -> some View {
         LabeledContent {
             if mail.isConnecting {
-                ProgressView().controlSize(.small)
+                HStack(spacing: SlateSpacing.s) {
+                    ProgressView().controlSize(.small)
+                    Button("Cancel") { mail.cancelConnect() }
+                }
             } else {
-                Button("Connect…") { Task { await mail.connect() } }
+                Button("Connect…") { mail.beginConnect() }
                     .disabled(mail.configurationError != nil || environment.database == nil)
             }
         } label: {
@@ -192,7 +200,7 @@ private struct AccountsSettingsPane: View {
             Text(Self.description(for: .gmail))
         }
         if mail.isConnecting {
-            Text("Finish signing in in the Google window. SlateMail asks only for permission to read your mail.")
+            Text("Finish signing in in your browser, then allow it to open SlateMail. SlateMail asks only for permission to read your mail.")
                 .font(SlateFont.caption)
                 .foregroundStyle(SlateColor.textSecondary)
         }

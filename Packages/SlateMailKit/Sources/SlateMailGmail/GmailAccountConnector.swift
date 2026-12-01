@@ -3,8 +3,8 @@ import SlateMailDomain
 import SlateMailEmail
 import SlateMailSecurity
 
-/// Presents Google's sign-in page and returns the redirect URL. The app implements it with
-/// `ASWebAuthenticationSession` (system browser sheet, never an embedded web view); tests use a fake.
+/// Presents Google's sign-in page and returns the redirect URL. The app opens it in the user's default browser
+/// (never an embedded web view) and receives the redirect through its registered URL scheme; tests use a fake.
 public protocol WebAuthenticator: Sendable {
     /// Throws `GoogleAuthError.cancelled` when the user closes the sheet.
     func authenticate(url: URL, callbackScheme: String) async throws -> URL

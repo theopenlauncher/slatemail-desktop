@@ -7,7 +7,7 @@ import SlateMailEmail
 ///
 /// Google's guidance ("Google Sign-In for iOS and macOS") is that macOS apps use an OAuth client of type **iOS**.
 /// That client type has no client secret and redirects to the *reversed client ID* custom scheme
-/// (`com.googleusercontent.apps.<id>:/oauth2redirect`), which `ASWebAuthenticationSession` intercepts. PKCE (S256)
+/// (`com.googleusercontent.apps.<id>:/oauth2redirect`), which the app registers as its URL scheme and receives from the browser. PKCE (S256)
 /// protects the authorization code. The Desktop client type would need a loopback HTTP listener instead, which the
 /// App Sandbox only allows with the incoming-network entitlement.
 public struct GoogleOAuthConfiguration: Sendable, Equatable {
@@ -106,6 +106,9 @@ public enum GoogleAuthError: Error, Equatable, Sendable, LocalizedError {
     case stateMismatch
     case missingAuthorizationCode
     case authorizationFailed(String)
+    /// Google rejected the OAuth client itself (`invalid_client`, `invalid_request`, `unauthorized_client`), almost always
+    /// because the client in Google Cloud isn't the iOS type for this app's bundle ID.
+    case clientMisconfigured(String)
     case missingRefreshToken
     case insufficientScope
     /// The refresh token was revoked or expired (`invalid_grant`).
@@ -114,6 +117,12 @@ public enum GoogleAuthError: Error, Equatable, Sendable, LocalizedError {
     case offline
     case network(String)
     case invalidResponse
+
+    /// Error codes with which Google rejects the OAuth client rather than the user's sign-in.
+    static let clientConfigurationErrorCodes: Set<String> = ["invalid_client", "invalid_request", "unauthorized_client"]
+
+    /// The running app's bundle ID, which the iOS-type OAuth client must name.
+    private static var bundleIDForMessages: String { Bundle.main.bundleIdentifier ?? "xyz.elipseday.slatemail-desktop" }
 
     public var errorDescription: String? {
         switch self {
@@ -133,6 +142,8 @@ public enum GoogleAuthError: Error, Equatable, Sendable, LocalizedError {
             "Google didn't return an authorization code. Try again."
         case .authorizationFailed(let code):
             "Google sign-in failed (\(code))."
+        case .clientMisconfigured(let code):
+            "Google rejected SlateMail's OAuth client (\(code)). In Google Cloud Console the client must have application type iOS and bundle ID “\(Self.bundleIDForMessages)”. Put its client ID in Config/Secrets.xcconfig and rebuild (see README, “Setting up Gmail”)."
         case .missingRefreshToken:
             "Google didn't grant offline access, so SlateMail couldn't stay signed in. Remove SlateMail at myaccount.google.com/permissions and connect again."
         case .insufficientScope:
@@ -187,7 +198,9 @@ public struct GoogleOAuthClient: Sendable {
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard value("state") == expectedState else { throw .stateMismatch }
         if let error = value("error") {
-            throw error == "access_denied" ? .accessDenied : .authorizationFailed(error)
+            if error == "access_denied" { throw .accessDenied }
+            if GoogleAuthError.clientConfigurationErrorCodes.contains(error) { throw .clientMisconfigured(error) }
+            throw .authorizationFailed(error)
         }
         guard let code = value("code"), !code.isEmpty else { throw .missingAuthorizationCode }
         return code
@@ -227,6 +240,7 @@ public struct GoogleOAuthClient: Sendable {
         guard (200..<300).contains(response.statusCode) else {
             let code = Self.errorCode(in: data)
             if code == "invalid_grant" { throw .invalidGrant }
+            if GoogleAuthError.clientConfigurationErrorCodes.contains(code) { throw .clientMisconfigured(code) }
             throw .tokenEndpoint(status: response.statusCode, code: code)
         }
         do {

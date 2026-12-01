@@ -4,6 +4,7 @@ import SlateMailDesignSystem
 
 @main
 struct SlateMailApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var environment = AppEnvironment.live()
 
     var body: some Scene {

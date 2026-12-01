@@ -65,15 +65,18 @@ SlateMail signs in to Gmail with **your own** Google Cloud OAuth client. Nothing
    *Testing mode limits:* up to 100 test users and no Google verification needed, which suits personal use. But Google expires refresh tokens for Testing-mode apps after **7 days**, so SlateMail will ask you to reconnect about once a week. It tells you when this happens.
 5. **Data Access → Add or remove scopes**: add `https://www.googleapis.com/auth/gmail.readonly` ("View your email messages and settings"). In this version SlateMail only reads mail. Later milestones that change mail (always with your approval) will need `gmail.modify` and a fresh sign-in.
 6. **Clients → Create client** (older consoles: *Credentials → Create credentials → OAuth client ID*):
-   - **Application type: iOS.** Google's guidance for native apps says: "For iOS and macOS apps the OAuth client ID application type must be configured as iOS." This type has no client secret. Its redirect is the reversed client ID (`com.googleusercontent.apps.<id>:/oauth2redirect`), which macOS's sign-in sheet (`ASWebAuthenticationSession`) captures directly. SlateMail protects the exchange with PKCE (S256).
+   - **Application type: iOS.** Google's guidance for native apps says: "For iOS and macOS apps the OAuth client ID application type must be configured as iOS." This type has no client secret. Its redirect is the reversed client ID (`com.googleusercontent.apps.<id>:/oauth2redirect`), which SlateMail registers as its URL scheme so your browser can hand the sign-in back to it. SlateMail protects the exchange with PKCE (S256).
    - **Bundle ID:** `xyz.elipseday.slatemail-desktop`. Leave App Store ID and Team ID empty.
+   - Don't use the "Web application" type: Google rejects SlateMail's redirect with *"Custom scheme URIs are not allowed for 'WEB' client type"* (Error 400: invalid_request). If you see that, create an iOS client as described here and replace the ID in `Config/Secrets.xcconfig`.
    - Don't use the "Desktop app" type. It redirects to a local web server, which the App Sandbox would only allow with an extra incoming-network permission.
-7. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`) and create `Config/Secrets.xcconfig` in the repository (it is gitignored):
+7. Copy the **Client ID** (it ends in `.apps.googleusercontent.com`) and create `Config/Secrets.xcconfig` in the repository (it is gitignored) with two lines: the client ID, and the same ID reversed (the part before `.apps.googleusercontent.com`, prefixed with `com.googleusercontent.apps.`):
    ```
    GOOGLE_OAUTH_CLIENT_ID = 1234567890-abc.apps.googleusercontent.com
+   GOOGLE_OAUTH_REVERSED_CLIENT_ID = com.googleusercontent.apps.1234567890-abc
    ```
-   `Config/SlateMail.xcconfig` includes this file and writes the value into the app's Info.plist (`GoogleOAuthClientID`) at build time. Rebuild after creating or changing it.
-8. Run SlateMail, open **Settings → Accounts** (⌘,) and click **Connect…** next to Gmail. Sign in and allow access in the Google window. SlateMail then downloads the last 30 days of mail: recent messages in full, older ones as headers, with bodies loaded when you open them.
+   `Config/SlateMail.xcconfig` includes this file. At build time it writes the client ID into the app's Info.plist (`GoogleOAuthClientID`) and registers the reversed ID as SlateMail's URL scheme. Rebuild after creating or changing it.
+8. Run SlateMail, open **Settings → Accounts** (⌘,) and click **Connect…** next to Gmail. Google's sign-in opens as a tab in your default browser, so saved sign-ins and passkeys work. Sign in, allow access, and when the browser asks whether to open SlateMail, allow it. **Cancel** in Settings stops waiting if you close the tab instead.
+   *Run SlateMail from Xcode or a normal folder, not a temporary directory: macOS won't route the browser's redirect to apps in temp folders.* After that, SlateMail downloads the last 30 days of mail: recent messages in full, older ones as headers, with bodies loaded when you open them.
 
 Your refresh token is stored only in your Keychain. **Disconnect…** revokes SlateMail's access at Google and deletes the mail, attachments and AI data cached for the account. You can also remove access at <https://myaccount.google.com/permissions>.
 

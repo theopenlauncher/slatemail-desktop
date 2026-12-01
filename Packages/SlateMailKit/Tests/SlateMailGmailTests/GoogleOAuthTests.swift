@@ -97,6 +97,29 @@ struct GoogleOAuthTests {
         await #expect(throws: GoogleAuthError.offline) { _ = try await offline.refresh(refreshToken: "r") }
     }
 
+    @Test func mapsClientConfigurationErrors() async throws {
+        let (client, _, _) = try oauth { _ in .ok("{}") }
+        let base = "com.googleusercontent.apps.1234567890-abcdefghij:/oauth2redirect"
+        for code in ["invalid_request", "invalid_client", "unauthorized_client"] {
+            #expect(throws: GoogleAuthError.clientMisconfigured(code)) {
+                try client.authorizationCode(from: URL(string: "\(base)?state=s1&error=\(code)")!, expectedState: "s1")
+            }
+        }
+        #expect(throws: GoogleAuthError.authorizationFailed("server_error")) {
+            try client.authorizationCode(from: URL(string: "\(base)?state=s1&error=server_error")!, expectedState: "s1")
+        }
+
+        let (rejected, _, _) = try oauth { _ in .http(status: 401, json: #"{"error": "invalid_client", "error_description": "Unauthorized"}"#) }
+        await #expect(throws: GoogleAuthError.clientMisconfigured("invalid_client")) {
+            _ = try await rejected.exchange(code: "4/0Ab", pkce: PKCE(verifier: "v"))
+        }
+
+        let message = try #require(GoogleAuthError.clientMisconfigured("invalid_client").errorDescription)
+        #expect(message.contains("invalid_client"))
+        #expect(message.contains("application type iOS"))
+        #expect(message.contains("bundle ID"))
+    }
+
     @Test func revokesAndToleratesAlreadyInvalidTokens() async throws {
         let (client, id, _) = try oauth { _ in .ok("{}") }
         try await client.revoke(token: "1//refresh")
