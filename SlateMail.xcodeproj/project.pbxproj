@@ -12,9 +12,13 @@
 		5A7E0000000000000000B002 /* SlateMailSettings in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D002 /* SlateMailSettings */; };
 		5A7E0000000000000000B003 /* SlateMailSecurity in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D003 /* SlateMailSecurity */; };
 		5A7E0000000000000000B004 /* SlateMailPersistence in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D004 /* SlateMailPersistence */; };
+		5A7E0000000000000000B005 /* SlateMailEmail in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D005 /* SlateMailEmail */; };
+		5A7E0000000000000000B006 /* SlateMailGmail in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D006 /* SlateMailGmail */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		5A7E0000000000000000E001 /* SlateMail.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = SlateMail.xcconfig; sourceTree = "<group>"; };
+		5A7E0000000000000000E002 /* SlateMail-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "SlateMail-Info.plist"; sourceTree = "<group>"; };
 		E8EC507E30BF12FC001AE9E7 /* SlateMail.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SlateMail.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -36,16 +40,28 @@
 				5A7E0000000000000000B002 /* SlateMailSettings in Frameworks */,
 				5A7E0000000000000000B003 /* SlateMailSecurity in Frameworks */,
 				5A7E0000000000000000B004 /* SlateMailPersistence in Frameworks */,
+				5A7E0000000000000000B005 /* SlateMailEmail in Frameworks */,
+				5A7E0000000000000000B006 /* SlateMailGmail in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		5A7E0000000000000000E000 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				5A7E0000000000000000E001 /* SlateMail.xcconfig */,
+				5A7E0000000000000000E002 /* SlateMail-Info.plist */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		E8EC507530BF12FC001AE9E7 = {
 			isa = PBXGroup;
 			children = (
 				E8EC508030BF12FC001AE9E7 /* SlateMail */,
+				5A7E0000000000000000E000 /* Config */,
 				E8EC507F30BF12FC001AE9E7 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -83,6 +99,8 @@
 				5A7E0000000000000000D002 /* SlateMailSettings */,
 				5A7E0000000000000000D003 /* SlateMailSecurity */,
 				5A7E0000000000000000D004 /* SlateMailPersistence */,
+				5A7E0000000000000000D005 /* SlateMailEmail */,
+				5A7E0000000000000000D006 /* SlateMailGmail */,
 			);
 			productName = SlateMail;
 			productReference = E8EC507E30BF12FC001AE9E7 /* SlateMail.app */;
@@ -266,6 +284,7 @@
 		};
 		E8EC508A30BF12FD001AE9E7 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A7E0000000000000000E001 /* SlateMail.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -277,6 +296,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/SlateMail-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = SlateMail;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -299,6 +319,7 @@
 		};
 		E8EC508B30BF12FD001AE9E7 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A7E0000000000000000E001 /* SlateMail.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -310,6 +331,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/SlateMail-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = SlateMail;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -380,6 +402,14 @@
 		5A7E0000000000000000D004 /* SlateMailPersistence */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SlateMailPersistence;
+		};
+		5A7E0000000000000000D005 /* SlateMailEmail */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailEmail;
+		};
+		5A7E0000000000000000D006 /* SlateMailGmail */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailGmail;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

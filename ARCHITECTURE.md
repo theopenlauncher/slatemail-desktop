@@ -1,6 +1,6 @@
 # SlateMail Architecture
 
-Status: Milestones 1–2 are implemented. Sections marked *(planned, Mn)* describe the design that later
+Status: Milestones 1–3 are implemented. Sections marked *(planned, Mn)* describe the design that later
 milestones will implement. They are commitments of direction, not descriptions of existing code.
 
 ## 1. Goals that shape the architecture
@@ -21,11 +21,14 @@ milestones will implement. They are commitments of direction, not descriptions o
 |---|---|---|
 | Minimum OS | macOS 15.0 | Wider reach. Foundation Models (macOS 26) is gated at runtime. Some macOS 26-only SwiftUI APIs are unavailable. |
 | Language | Swift 6, strict concurrency | Data-race safety for sync and AI pipelines. |
-| UI | SwiftUI, AppKit only where needed | Native look and behaviour; no WebView UI. Email HTML bodies will need a sandboxed `WKWebView` *for message rendering only* (M3). It will block remote content by default. |
+| UI | SwiftUI, AppKit only where needed | Native look and behaviour; no WebView UI. Email HTML bodies render in a locked-down `WKWebView` *for message rendering only* (M3): JavaScript off, CSP plus a content rule list blocking remote loads by default, non-persistent data store, in-view navigation refused. |
 | Modules | Local Swift package `SlateMailKit` | The compiler enforces layer boundaries; modules are reusable by a future iOS target; logic is testable with `swift test`. |
 | Persistence | GRDB 7.12.1 + SQLCipher 4.20 (community) | Whole-database encryption, including the FTS5 search index, summaries and tasks. GRDB provides migrations, WAL and concurrency. GRDB has no SwiftPM option for SQLCipher, so it is **vendored** in `Packages/GRDB` with only its Package.swift rewritten (`Scripts/vendor-grdb.sh`, see `Packages/GRDB/VENDORED.md`). SQLCipher.swift is a binary xcframework from Zetetic. These are the only third-party dependencies. |
 | Secrets | Keychain Services | API keys, OAuth refresh tokens and the database key. |
-| Gmail transport | Gmail REST API *(M3)* | `history.list` gives reliable incremental sync. Labels map directly. OAuth with PKCE via `ASWebAuthenticationSession`. |
+| Gmail transport | Gmail REST API (M3) | `history.list` gives reliable incremental sync. Labels map directly. |
+| Google OAuth client | **iOS** client type, PKCE (S256), reversed-client-ID redirect, `ASWebAuthenticationSession` (M3) | Google's Sign-In guide: "For iOS and macOS apps the OAuth client ID application type must be configured as iOS." No client secret. The session captures the custom-scheme redirect itself, so no URL type is registered. The alternative, a Desktop client with a loopback redirect, would need a local HTTP listener and the sandbox's incoming-network entitlement. |
+| Gmail scope | `gmail.readonly` (M3) | M3 only reads. Mutations (M5+) will request `gmail.modify` through a new sign-in, behind explicit approval. |
+| OAuth client ID | `Config/Secrets.xcconfig` (gitignored) → `GOOGLE_OAUTH_CLIENT_ID` → Info.plist `GoogleOAuthClientID` | `Config/SlateMail.xcconfig` is the target's base configuration and `#include?`s the secrets file. `Config/SlateMail-Info.plist` merges with the generated Info.plist. |
 | Distribution | Personal use for now, App Sandbox **on** | Keeps Developer ID or Mac App Store open with no rework. Entitlement: outgoing network client. |
 | Preferences | `UserDefaults` for non-sensitive UI preferences | Standard on macOS. It never holds secrets or email-derived data. Provider configs and everything email-related go in the encrypted DB (M2). |
 
@@ -45,9 +48,10 @@ milestones will implement. They are commitments of direction, not descriptions o
 │   SlateMailDomain        value types + protocols (no I/O)    │
 │   SlateMailSecurity      Keychain, DB key, encrypted files   │
 │   SlateMailPersistence   GRDB/SQLCipher, migrations, stores  │
+│   SlateMailEmail         MailProvider protocol, MIME, sync   │
+│                          engine, attachments, safe HTML (M3) │
+│   SlateMailGmail         Gmail REST + Google OAuth      (M3) │
 │   — planned —                                                │
-│   SlateMailEmail         MailProvider protocol, sync engine  │
-│   SlateMailGmail         Gmail implementation           (M3) │
 │   SlateMailAI            AIProvider protocol, context        │
 │                          retrieval, prompt contracts         │
 │   SlateMailAIProviders   OpenAI-compatible HTTP (Jan,        │
@@ -104,7 +108,12 @@ SQLite (SQLCipher) schema, created by numbered GRDB migrations (`Schema.swift`, 
 - `task`, `deadline`, `event_mention`, `follow_up` (each with source message_id(s), status, user_reviewed)
 - `briefing` (id, generated_at, schedule_slot, model_id, content_json) and `briefing_item`
 - `ai_provider_config` (id, kind, base_url, model_id, is_selected, consent_json). API keys go in Keychain, keyed by id.
-- `sync_state` (account_id, folder_id, history_id/cursor, last_full_sync_at)
+- `sync_state` (account_id, scope, cursor, last_full_sync_at, last_incremental_sync_at, last_error_description). Gmail uses one scope, `mailbox`, whose cursor is the `historyId`.
+
+Migration `v2-mail-sync` (M3) adds `message.parseIssues` (why part of a message couldn't be decoded; shown in the reading
+pane) plus indexes on `messageFolder(folderId)` and `message(accountId, date)`. Gmail's UNREAD and STARRED labels are stored
+as `isRead` / `isFlagged`. Every other label, including the system ones and categories, is a `folder` row of kind
+inbox/sent/drafts/trash/spam/label.
 
 Every AI-derived row records the provider, model and locality that produced it. Users can delete all
 AI-derived data in one action without touching mail.
@@ -121,7 +130,13 @@ AI-derived data in one action without touching mail.
   (`cannotDecrypt`) are unrecoverable by design. The app shows an alert at launch, and Settings → Privacy offers
   "Erase All Local Data". Mail can be re-synced from the provider. AI-derived data is lost.
 - **Attachments:** `EncryptedFileStore` seals files with AES-GCM under an HKDF-SHA256 subkey of the database key.
-  Tampering is detected. Path traversal in identifiers is rejected. Decrypted temp files for opening attachments come with M3.
+  Tampering is detected. Path traversal in identifiers is rejected. Store identifiers are SHA-256 hashes of attachment IDs.
+  An attachment is downloaded only when the user opens it, then sealed into the store. Opening decrypts a copy into a
+  random folder under the sandbox temp directory (`SlateMail-OpenedAttachments`, mode 0600) for Quick Look. The copy is
+  deleted when the preview closes or the message view goes away, and the whole folder is purged at every launch.
+- **Google sign-in (M3):** the refresh token, granted scopes, account address and issue date are stored as one Keychain
+  item (`google-oauth.v1.<accountID>`). Access tokens live only in memory. Disconnecting revokes the token at Google,
+  deletes the Keychain item, and deletes the account's mail, attachments and AI data.
 - **Logs:** `os.Logger` only, with no email content. GRDB `publicStatementArguments` stays `false`.
 - **Data controls (Settings → Privacy):** "Delete AI-Generated Data" clears every AI-derived table and keeps mail.
   "Erase All Local Data" closes the database, deletes the folder (database and attachments), then destroys the key.
@@ -133,21 +148,48 @@ AI-derived data in one action without touching mail.
 - **Not encrypted in memory:** SQLCipher `cipher_memory_security` is off (the default) for performance, so decrypted pages
   live in process memory while the app runs.
 
-## 8. Email sync *(planned, M3)*
+## 8. Email sync (M3)
 
-`MailProvider` protocol: authenticate, list folders, fetch changes since cursor, fetch message
-(metadata or full), fetch attachment, and perform approved mutations. The Gmail implementation:
+`MailProvider` (SlateMailEmail) is read-only: `profile` (address and change cursor), `listFolders`, `listMessageIDs(query)`,
+`fetchMessage(id, metadata|full)`, `changes(since: cursor)` and `fetchAttachment`. Approved mutations will be added with
+the milestone that needs them. Errors are a typed `MailProviderError` (offline, network, reauthenticationRequired,
+unavailable, cursorExpired, notFound, forbidden, server, invalidResponse, cancelled).
 
-1. Initial sync: the last N days (default 30) of messages as metadata plus full bodies for recent mail.
-2. Incremental sync with `history.list` from the stored `historyId`. If the server returns 404 (history
-   expired), run a bounded full resync.
-3. Older mail is fetched on demand when the user scrolls or searches.
-4. Dedupe is enforced by the unique `(account_id, provider_message_id)` constraint. Deletions and label
-   changes are applied from history records.
-5. Rate limits: exponential backoff with jitter on 429/5xx. Token refresh happens on 401, once, then the user is asked to re-authenticate.
+`MailSyncEngine` (an actor; one pass at a time, and concurrent callers share it):
 
-Background sync runs while the app or its menu bar companion is running. It uses `NSBackgroundActivityScheduler`,
-which respects power state. Nothing assumes macOS will wake a terminated app at an exact time.
+1. **Initial sync:** read the profile's `historyId` *first*, sync labels, list the last 30 days (`after:<epoch>`, at most
+   2,000 messages), fetch the newest 150 with `format=full` and the rest with `format=metadata`. Fetches run with
+   4-way bounded concurrency and are stored in batches of 50. The cursor is saved only when the pass completes, so an
+   interrupted pass simply repeats. Upserts make repeats harmless.
+2. **Incremental sync:** `history.list` (types messageAdded, messageDeleted, labelAdded, labelRemoved; paginated) from the
+   stored `historyId`. `ChangePlan` reduces the records so that later events win (added then deleted → only deleted).
+   Deletions are applied, and label/read/star deltas are applied locally without refetching. A delta for a message that
+   isn't stored triggers a fetch. New messages are fetched in full.
+3. **Expired history (404):** a bounded resync of the same 30-day window. Local messages in the window that the server no
+   longer lists are deleted (only when the listing was complete). Older local mail is left alone.
+4. **Older mail on demand:** "Load Older Messages" lists one page (50) before the oldest stored date in that mailbox and
+   fetches metadata. Bodies of metadata-only messages are fetched when opened.
+5. **Dedupe:** deterministic `StableID`s plus unique constraints. `MailStore.upsertSynced` never lets a metadata fetch erase
+   a stored body, attachments or parse notes. It keeps attachment download markers and only moves a thread's date forward.
+6. **Resilience:** `GmailAPIClient` retries 429, 500/502/503/504 and 403 rate-limit reasons, plus transient network
+   errors (timeouts, dropped connections). It uses exponential backoff with equal jitter (1 s base, 32 s cap, 5 attempts)
+   and honours `Retry-After` up to 120 s. "Not connected" fails fast as `.offline`. A 404 for a message deleted
+   mid-sync removes it locally. A 401 triggers one forced token refresh. A second 401, or `invalid_grant` on refresh,
+   becomes `reauthenticationRequired`. If the refresh token is about 7 days old, the message explains Testing-mode expiry.
+7. **MIME:** Gmail returns each part transfer-decoded and base64url-encoded in its declared charset. The parser walks the
+   tree (depth limit 32) and decodes charsets through CoreFoundation (falling back to UTF-8, then Windows-1252, with a
+   recorded issue). It also decodes RFC 2047 headers and RFC 2231 parameters and parses RFC 5322 address lists. It takes
+   the first non-attachment `text/plain` and `text/html`, derives text from HTML when needed (for search and later AI),
+   and exposes other parts (calendar, images, PDFs) as attachments. Small inline parts get IDs of the form `part:<id>`.
+   Problems are recorded on the message (`parseIssues`), never fatal and never silently dropped.
+
+Mailboxes until M5: Inbox = `INBOX`; Important = Gmail's `IMPORTANT` label; Newsletters = `CATEGORY_PROMOTIONS` ∪
+`CATEGORY_UPDATES`. Unread badges count unread mail *stored on this Mac* in those labels. Search (⌘F) uses the local FTS
+index across all stored mail.
+
+`MailAccountController` (app target) composes it all. It syncs on launch, on Get Mail (⇧⌘N), when the network returns
+(`NWPathMonitor`), and every 5 minutes via `NSBackgroundActivityScheduler`, which respects power state. Background sync
+runs only while the app is running. Nothing assumes macOS will wake a terminated app.
 
 ## 9. AI *(planned, M4–M5)*
 

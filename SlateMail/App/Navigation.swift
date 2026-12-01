@@ -57,4 +57,6 @@ enum SettingsTab: String, Hashable {
 final class NavigationModel {
     var selection: SidebarDestination = .briefing
     var settingsTab: SettingsTab = .general
+    /// Incremented by Find (⌘F); the visible mailbox focuses its search field.
+    var searchRequest = 0
 }

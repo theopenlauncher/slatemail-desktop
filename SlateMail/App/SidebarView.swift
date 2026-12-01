@@ -34,9 +34,13 @@ struct SidebarView: View {
             .tag(destination)
     }
 
+    /// Unread messages among the mail synced to this Mac (or the preview fixtures).
     private func unreadCount(for destination: SidebarDestination) -> Int {
-        guard let kind = destination.mailbox, let content = environment.previewContent else { return 0 }
-        return content.messages(in: kind).filter { !$0.isRead }.count
+        guard let kind = destination.mailbox else { return 0 }
+        if let content = environment.previewContent {
+            return content.messages(in: kind).filter { !$0.isRead }.count
+        }
+        return environment.mail.unreadCounts[kind] ?? 0
     }
 }
 
@@ -83,10 +87,13 @@ private struct SidebarStatusFooter: View {
     }
 
     private var subtitle: String {
-        environment.account == nil ? "Set up in Settings → Accounts" : "Synced"
+        if environment.account == nil {
+            return environment.previewContent == nil ? "Set up in Settings → Accounts" : "Not syncing"
+        }
+        return SyncStatusText.short(environment.mail.syncStatus)
     }
 
     private var statusColor: Color {
-        environment.account == nil ? SlateColor.textTertiary : SlateColor.success
+        environment.account == nil ? SlateColor.textTertiary : SyncStatusText.tint(environment.mail.syncStatus)
     }
 }

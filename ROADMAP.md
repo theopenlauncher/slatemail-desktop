@@ -5,8 +5,8 @@ A milestone is complete only when its functionality is implemented, built and te
 | # | Milestone | Status |
 |---|---|---|
 | 1 | Foundation and design | Implemented (visual polish ongoing) |
-| 2 | Local storage and security | **Implemented, awaiting review** |
-| 3 | Gmail integration | Not started |
+| 2 | Local storage and security | Implemented |
+| 3 | Gmail integration | **Implemented and unit-tested; end-to-end sign-in awaits your OAuth client ID** |
 | 4 | AI infrastructure | Not started |
 | 5 | AI features | Not started |
 | 6 | Morning briefing | Not started |
@@ -57,8 +57,69 @@ Deferred, by design, to the milestones that use them:
 Known issues:
 - With ad-hoc signing, macOS may show a Keychain access prompt after rebuilding (see ARCHITECTURE.md §7).
 
-## Milestone 3 — Gmail
-Needs a Google Cloud OAuth client from the user (see README). OAuth with PKCE, Gmail REST sync (initial and `history.list` incremental), on-demand older mail, offline cache, attachment download on open, error handling (rate limits, token refresh, expired history).
+## Milestone 3 — Gmail integration
+
+Done:
+- **OAuth client decision.** Google's current guidance for macOS is an **iOS**-type OAuth client: no secret, a
+  reversed-client-ID redirect, and PKCE. It is driven by `ASWebAuthenticationSession`. The earlier "unconfirmed" README
+  step was right, and the README now explains why and gives the full console walkthrough. Scope: `gmail.readonly` only.
+- **Build wiring:** `Config/SlateMail.xcconfig` (base configuration) `#include?`s the gitignored `Config/Secrets.xcconfig`.
+  `GOOGLE_OAUTH_CLIENT_ID` flows into Info.plist through `Config/SlateMail-Info.plist`. Verified by building with a test ID
+  and reading the built Info.plist. Without the file, Settings explains how to set it up.
+- **`SlateMailEmail`:** the `MailProvider` protocol and neutral types, `MailProviderError`, `RetryPolicy` (exponential backoff
+  with equal jitter, `Retry-After`), MIME helpers (base64url, charsets, quoted-printable, RFC 2047/2231, address lists,
+  HTML→text), the `MailSyncEngine` actor (initial / incremental / bounded resync, on-demand older mail and bodies,
+  bounded-concurrency fetches, error recorded in `syncState`), `AttachmentService` and `SafeHTMLDocument`.
+- **`SlateMailGmail`:** `GoogleOAuthConfiguration` (client ID validation, reversed scheme), `PKCE`, `GoogleOAuthClient`
+  (authorize URL with state, code exchange, refresh, revoke), `GoogleCredentialStore` (Keychain via `SecretStore`),
+  `GoogleTokenProvider` (in-memory access token, coalesced refresh, Testing-mode expiry message, rotated-token
+  persistence), `GmailAPIClient` (401 → refresh once → re-auth, retries, offline), the `GmailMessageParser` MIME walker,
+  `GmailProvider` and `GmailAccountConnector` (sign-in → scope check → profile → Keychain).
+- **Persistence:** migration `v2-mail-sync` (`message.parseIssues`, two indexes), `SyncStateRecord` / `SyncStateStore`,
+  and sync-aware `MailStore` methods: merge-preserving upserts, label/flag deltas, folder replacement, unread counts,
+  multi-folder lists, attachment download markers, account deletion.
+- **App:** `MailAccountController` handles connect, reconnect, disconnect (with confirmation, revocation and local data
+  deletion), sync on launch / ⇧⌘N / network return / every 5 min via `NSBackgroundActivityScheduler`, and `NWPathMonitor`.
+  Settings → Accounts has a real Connect / Disconnect / Reconnect flow and shows sync status. Inbox, Important and
+  Newsletters show real mail, with loading, first-download, empty, search, error and offline/sign-in states, plus "Load
+  Older Messages". The reading pane shows the header, parse-issue notice, remote-image notice, attachment chips (Quick
+  Look, downloaded on open, temp copy deleted on close) and the HTML body in a locked-down `WKWebView`. Sidebar unread
+  badges and the account footer show real status. ⌘F searches the local FTS index. The Privacy report reflects the
+  connected account. "Erase All Local Data" disconnects first.
+- **Tests:** 115 passing (72 new). They cover MIME helpers, the Gmail payload parser with realistic fixtures (multipart,
+  ISO-8859-1, RFC 2047 headers, HTML-only, malformed base64, unknown charset, missing payload, pathological nesting,
+  inline parts), history translation, PKCE, OAuth URL/callback/exchange/errors/revoke, token caching and coalesced
+  refresh, Testing-mode expiry messaging, rotated tokens, the connector (success, insufficient scope with revocation,
+  cancel), and the Gmail client through a stubbed `URLProtocol` (bearer token, 401 refresh once, re-auth after a second
+  401, 429 with `Retry-After`, 403 rate limits, 5xx exhaustion, permission errors, offline fail-fast, retried dropped
+  connections, history 404 → cursor expired, query construction, attachments). Sync engine tests cover initial window,
+  bodies for newest, dedupe and body preservation, history apply, deletions, label and flag changes, add-then-delete,
+  unknown-message deltas, expired history resync, older mail kept, 404 mid-sync, failure keeping the cursor, on-demand
+  older mail and bodies, parse issues, placeholder labels, unread counts and concurrent callers. Also tested: the
+  attachment flow (download once, sealed on disk, temp cleanup, traversal) and the v1→v2 migration.
+
+Not verified end to end (needs your OAuth client ID and a manual run):
+- Real Google sign-in, a real Gmail sync and the UI with real data. The agent can't take screenshots, so the
+  mailbox, reader and Settings layouts need your visual review.
+- The app build is clean. A launch attempt hit the known Keychain access prompt (see Known issues). The prompt was
+  cancelled, and the app showed its designed "storage unavailable" error.
+
+Deferred:
+- Sending, archiving, deleting, moving and marking read on Gmail. M3 is read-only by design, so opening a message doesn't
+  mark it read on Gmail. These come with explicit approval in a later milestone.
+- Server-side search of older mail. ⌘F searches what's stored locally; "Load Older Messages" pages older mail in.
+- Inline (`cid:`) images in HTML bodies. They are listed as attachments; the body shows them as missing.
+- Saving attachments to disk (needs the user-selected read-write entitlement). Quick Look preview only for now.
+- Gmail batch requests (fewer HTTP round trips for the initial sync).
+- Threaded conversation view. Messages are listed individually; threads are stored.
+
+Known issues:
+- Ad-hoc signed builds trigger a Keychain prompt after each rebuild. Choose *Always Allow*, or set a development team.
+  This now affects the Google refresh token as well as the database key.
+- Unread badges count mail stored locally (the last 30 days plus anything loaded on demand), not Gmail's server-wide totals.
+- Gmail history expires after about a week. A Mac that stays off longer gets a bounded 30-day resync, which can take a
+  minute or two for a busy mailbox.
+- In Testing mode, Google ends the sign-in after 7 days. SlateMail explains this and offers Reconnect, which keeps local data.
 
 ## Milestone 4 — AI infrastructure
 Provider abstraction, an OpenAI-compatible client for Jan, Ollama, LM Studio and OpenRouter, and Foundation Models (macOS 26+). Manual model selection, connection testing, availability indicators, cloud consent flow.

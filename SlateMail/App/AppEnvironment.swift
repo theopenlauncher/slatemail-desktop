@@ -3,23 +3,26 @@ import Observation
 import SwiftUI
 import OSLog
 import SlateMailDomain
+import SlateMailEmail
 import SlateMailPersistence
 import SlateMailSecurity
 import SlateMailSettings
 
 /// Composition root. Owns long-lived services and the app-wide state features read from.
 ///
-/// Later milestones add the database, sync engine and AI router here; features receive them
-/// through the SwiftUI environment or initialisers, never through globals.
+/// It owns the encrypted database and the mail account controller (Milestone 3); the AI router joins in Milestone 4.
+/// Features receive them through the SwiftUI environment or initialisers, never through globals.
 @MainActor
 @Observable
 final class AppEnvironment {
     let preferencesStore: PreferencesStore
     let launchAtLogin: LaunchAtLoginModel
     let navigation: NavigationModel
+    /// The connected mail account, its sync engine and attachments.
+    let mail: MailAccountController
 
-    /// The connected email account. Always `nil` until Gmail sign-in lands in Milestone 3.
-    private(set) var account: ConnectedAccount?
+    /// The connected email account, if any.
+    var account: ConnectedAccount? { mail.account }
     /// The user's selected AI provider. Always `nil` until provider configuration lands in Milestone 4.
     private(set) var aiProvider: SelectedAIProvider?
 
@@ -42,6 +45,7 @@ final class AppEnvironment {
         preferencesStore: PreferencesStore,
         launchAtLogin: LaunchAtLoginModel,
         navigation: NavigationModel = NavigationModel(),
+        mail: MailAccountController,
         storageLocation: AppDatabase.Location?,
         keyProvider: DatabaseKeyProvider,
         previewContent: PreviewContent? = nil
@@ -49,9 +53,17 @@ final class AppEnvironment {
         self.preferencesStore = preferencesStore
         self.launchAtLogin = launchAtLogin
         self.navigation = navigation
+        self.mail = mail
         self.storageLocation = storageLocation
         self.keyProvider = keyProvider
         self.previewContent = previewContent
+        mail.onDataChanged = { [weak self] in self?.refreshStorageStatistics() }
+        // Decrypted attachment copies from a previous run (e.g. after a crash) never outlive it.
+        do {
+            try AttachmentService.purgeTemporaryCopies()
+        } catch {
+            logger.error("Couldn't delete old temporary attachment copies: \(error.localizedDescription, privacy: .public)")
+        }
         openStorage()
     }
 
@@ -64,11 +76,17 @@ final class AppEnvironment {
             location = nil
             locationError = .fileSystem(error.localizedDescription)
         }
+        let secrets = KeychainSecretStore()
         let environment = AppEnvironment(
             preferencesStore: PreferencesStore(),
             launchAtLogin: LaunchAtLoginModel(controller: SystemLaunchAtLogin()),
+            mail: MailAccountController(
+                // Filled at build time from GOOGLE_OAUTH_CLIENT_ID in Config/Secrets.xcconfig.
+                clientID: Bundle.main.object(forInfoDictionaryKey: "GoogleOAuthClientID") as? String,
+                secretStore: secrets,
+                authenticator: SystemWebAuthenticator()),
             storageLocation: location,
-            keyProvider: DatabaseKeyProvider(store: KeychainSecretStore()),
+            keyProvider: DatabaseKeyProvider(store: secrets),
             previewContent: PreviewContent.fromLaunchArguments())
         if let locationError { environment.storageError = locationError }
         return environment
@@ -83,13 +101,27 @@ final class AppEnvironment {
     private func openStorage() {
         guard let storageLocation else { return }
         do {
-            database = try AppDatabase.open(at: storageLocation, keyProvider: keyProvider)
+            let database = try AppDatabase.open(at: storageLocation, keyProvider: keyProvider)
+            self.database = database
             storageError = nil
             refreshStorageStatistics()
+            mail.attach(database: database, fileStore: attachmentStore(for: database))
         } catch {
             database = nil
             storageError = error
             logger.error("Local storage unavailable: \(error.localizedDescription, privacy: .public)")
+            mail.attach(database: nil, fileStore: nil)
+        }
+    }
+
+    /// Downloaded attachments, sealed with a subkey of the database key.
+    private func attachmentStore(for database: AppDatabase) -> EncryptedFileStore? {
+        do {
+            let key = try keyProvider.existingOrNewKey()
+            return EncryptedFileStore(directory: database.location.attachmentsDirectory, key: key.attachmentKey)
+        } catch {
+            dataControlError = "Attachments can't be opened: SlateMail couldn't read its encryption key. \(error.localizedDescription)"
+            return nil
         }
     }
 
@@ -117,10 +149,11 @@ final class AppEnvironment {
         refreshStorageStatistics()
     }
 
-    /// Erases the database, attachments and encryption key, then starts with a fresh empty store.
-    /// Nothing on the email provider's servers is touched.
-    func eraseAllLocalData() {
+    /// Disconnects the account (revoking SlateMail's access), then erases the database, attachments and encryption key,
+    /// and starts with a fresh empty store. Email on the provider's servers is not touched.
+    func eraseAllLocalData() async {
         guard let storageLocation else { return }
+        await mail.disconnect()
         do {
             try LocalDataManager.eraseAll(location: storageLocation, database: database, keyProvider: keyProvider)
             database = nil

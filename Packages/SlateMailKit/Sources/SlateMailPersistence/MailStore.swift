@@ -4,7 +4,7 @@ import SlateMailDomain
 
 /// Reads and writes synchronised mail. Used by the sync engine (Milestone 3) and the mail UI.
 public struct MailStore: Sendable {
-    private let writer: any DatabaseWriter
+    let writer: any DatabaseWriter
 
     public init(database: AppDatabase) {
         self.writer = database.writer

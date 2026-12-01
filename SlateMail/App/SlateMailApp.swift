@@ -16,7 +16,7 @@ struct SlateMailApp: App {
         }
         .defaultSize(width: 1280, height: 800)
         .commands {
-            SlateMailCommands(navigation: environment.navigation, preferences: environment.preferencesStore)
+            SlateMailCommands(navigation: environment.navigation, preferences: environment.preferencesStore, mail: environment.mail)
         }
 
         Settings {

@@ -2,8 +2,9 @@ import SwiftUI
 import SlateMailDomain
 import SlateMailDesignSystem
 
-/// Reading pane: header, optional AI summary (clearly attributed), then the original message.
-struct MessageDetailView: View {
+/// Reading pane for DEBUG design-preview fixtures (`-SlateMailPreviewFixtures YES`): header, optional AI summary
+/// (clearly attributed), then the original message. Real mail uses `MessageReaderView`.
+struct PreviewMessageDetailView: View {
     let message: MessageSummary
     let bodyText: String
     let summary: String?

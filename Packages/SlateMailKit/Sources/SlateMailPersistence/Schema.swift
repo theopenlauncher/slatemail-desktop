@@ -184,6 +184,18 @@ enum Schema {
             }
         }
 
+        // Milestone 3: Gmail sync.
+        migrator.registerMigration("v2-mail-sync") { db in
+            // Why part of a message couldn't be decoded (malformed MIME, unknown charset…). NULL when it parsed cleanly.
+            // Recorded instead of dropping the message, and shown in the reading pane.
+            try db.alter(table: "message") { t in
+                t.add(column: "parseIssues", .text)
+            }
+            // Mailbox lists filter by folder; the primary key (messageId, folderId) can't serve that lookup.
+            try db.create(index: "messageFolder_folderId", on: "messageFolder", columns: ["folderId"])
+            try db.create(index: "message_accountId_date", on: "message", columns: ["accountId", "date"])
+        }
+
         return migrator
     }
 

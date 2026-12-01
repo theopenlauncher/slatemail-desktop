@@ -99,19 +99,37 @@ private struct GeneralSettingsPane: View {
 
 private struct AccountsSettingsPane: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var confirmsDisconnect = false
 
     var body: some View {
+        let mail = environment.mail
         Form {
-            Section("Connected account") {
-                if let account = environment.account {
-                    KeyValueRow(account.provider.displayName, value: account.emailAddress)
+            Section {
+                if let account = mail.account {
+                    connectedRows(account, mail: mail)
                 } else {
-                    Text("No account connected. SlateMail works with one account at a time.")
-                        .foregroundStyle(SlateColor.textSecondary)
+                    gmailConnectRows(mail)
                 }
+                if let error = mail.connectionError {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(SlateColor.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let notice = mail.disconnectNotice {
+                    Label(notice, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(SlateColor.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } header: {
+                Text("Account")
+            } footer: {
+                Text("SlateMail works with one account at a time. It reads your mail directly from Google; nothing passes through a SlateMail server. In this version SlateMail only reads mail: it never sends, archives, deletes or moves anything.")
+                    .font(SlateFont.caption)
+                    .foregroundStyle(SlateColor.textSecondary)
             }
-            Section("Providers") {
-                ForEach(EmailProviderKind.allCases) { provider in
+
+            Section("Other providers") {
+                ForEach(EmailProviderKind.allCases.filter { $0 != .gmail }) { provider in
                     MilestoneNotice(
                         milestone: provider.plannedMilestone,
                         title: provider.displayName,
@@ -120,6 +138,69 @@ private struct AccountsSettingsPane: View {
             }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Disconnect \(mail.account?.emailAddress ?? "this account")?", isPresented: $confirmsDisconnect) {
+            Button("Disconnect", role: .destructive) {
+                Task { await mail.disconnect() }
+            }
+        } message: {
+            Text("SlateMail signs out of Google and revokes its access. The mail, attachments and AI-generated data cached on this Mac for this account are permanently deleted. Your mail on Gmail is not affected, and you can connect again at any time.")
+        }
+    }
+
+    @ViewBuilder
+    private func connectedRows(_ account: ConnectedAccount, mail: MailAccountController) -> some View {
+        LabeledContent {
+            Button("Disconnect…") { confirmsDisconnect = true }
+                .disabled(mail.isDisconnecting || mail.isConnecting)
+        } label: {
+            Text(account.emailAddress)
+            Text(account.provider.displayName)
+        }
+        KeyValueRow("Status", value: SyncStatusText.detail(mail.syncStatus),
+                    systemImage: SyncStatusText.symbol(mail.syncStatus), tint: SyncStatusText.tint(mail.syncStatus))
+        if case .needsReauthentication(let reason) = mail.syncStatus {
+            VStack(alignment: .leading, spacing: SlateSpacing.s) {
+                Text(reason)
+                    .foregroundStyle(SlateColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Reconnect…") { Task { await mail.connect() } }
+                    .disabled(mail.isConnecting || mail.configurationError != nil)
+            }
+        }
+        if let signedInAt = mail.signedInAt {
+            KeyValueRow("Signed in", value: signedInAt.formatted(date: .abbreviated, time: .shortened))
+            Text("If your Google Cloud OAuth app is in Testing mode, Google ends the sign-in after 7 days and SlateMail will ask you to reconnect.")
+                .font(SlateFont.caption)
+                .foregroundStyle(SlateColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if mail.isConnecting { ProgressView("Waiting for Google sign-in…").controlSize(.small) }
+        if mail.isDisconnecting { ProgressView("Disconnecting…").controlSize(.small) }
+    }
+
+    @ViewBuilder
+    private func gmailConnectRows(_ mail: MailAccountController) -> some View {
+        LabeledContent {
+            if mail.isConnecting {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Connect…") { Task { await mail.connect() } }
+                    .disabled(mail.configurationError != nil || environment.database == nil)
+            }
+        } label: {
+            Text(EmailProviderKind.gmail.displayName)
+            Text(Self.description(for: .gmail))
+        }
+        if mail.isConnecting {
+            Text("Finish signing in in the Google window. SlateMail asks only for permission to read your mail.")
+                .font(SlateFont.caption)
+                .foregroundStyle(SlateColor.textSecondary)
+        }
+        if let configurationError = mail.configurationError {
+            Label(configurationError, systemImage: "info.circle")
+                .foregroundStyle(SlateColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private static func description(for provider: EmailProviderKind) -> String {
@@ -333,9 +414,9 @@ private struct StoredDataSection: View {
             Text("Summaries, extracted tasks, deadlines, events, follow-ups and briefings are permanently deleted from this Mac. Your email is not affected.")
         }
         .confirmationDialog("Erase all local data?", isPresented: $confirmsErase) {
-            Button("Erase", role: .destructive) { environment.eraseAllLocalData() }
+            Button("Erase", role: .destructive) { Task { await environment.eraseAllLocalData() } }
         } message: {
-            Text("All email cached on this Mac, downloaded attachments, AI-generated data and the encryption key are permanently deleted. This can't be undone. Email on your provider's servers is not affected.")
+            Text("Your account is disconnected (SlateMail's access is revoked), and all email cached on this Mac, downloaded attachments, AI-generated data and the encryption key are permanently deleted. This can't be undone. Email on your provider's servers is not affected.")
         }
     }
 }

@@ -15,6 +15,8 @@ let package = Package(
         .library(name: "SlateMailSettings", targets: ["SlateMailSettings"]),
         .library(name: "SlateMailSecurity", targets: ["SlateMailSecurity"]),
         .library(name: "SlateMailPersistence", targets: ["SlateMailPersistence"]),
+        .library(name: "SlateMailEmail", targets: ["SlateMailEmail"]),
+        .library(name: "SlateMailGmail", targets: ["SlateMailGmail"]),
     ],
     dependencies: [
         // Vendored, SQLCipher-enabled GRDB. See Packages/GRDB/VENDORED.md.
@@ -32,6 +34,20 @@ let package = Package(
                 "SlateMailSecurity",
                 .product(name: "GRDB", package: "GRDB"),
             ]),
+        // Provider-neutral mail: the MailProvider protocol, MIME helpers, sync engine and attachment handling.
+        .target(
+            name: "SlateMailEmail",
+            dependencies: ["SlateMailDomain", "SlateMailSecurity", "SlateMailPersistence"]),
+        // Gmail REST API provider and Google OAuth (PKCE).
+        .target(
+            name: "SlateMailGmail",
+            dependencies: ["SlateMailDomain", "SlateMailSecurity", "SlateMailEmail"]),
+        .testTarget(
+            name: "SlateMailEmailTests",
+            dependencies: ["SlateMailEmail", "SlateMailPersistence", "SlateMailSecurity", "SlateMailDomain"]),
+        .testTarget(
+            name: "SlateMailGmailTests",
+            dependencies: ["SlateMailGmail", "SlateMailEmail", "SlateMailPersistence", "SlateMailSecurity", "SlateMailDomain"]),
         .testTarget(name: "SlateMailSecurityTests", dependencies: ["SlateMailSecurity"]),
         .testTarget(name: "SlateMailPersistenceTests", dependencies: ["SlateMailPersistence", "SlateMailSecurity", "SlateMailDomain"]),
         .testTarget(name: "SlateMailDomainTests", dependencies: ["SlateMailDomain"]),

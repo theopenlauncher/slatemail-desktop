@@ -109,8 +109,8 @@ content swaps. Honour *Reduce Motion*: no movement-based transitions when it is 
 | ⌃⌘S | Toggle sidebar (system) |
 | ⌘, | Settings |
 | ↑/↓ | Move selection in lists (native) |
-| *(M3)* ⇧⌘N | Get new mail |
-| *(M3)* ⌘F | Search mailbox |
+| ⇧⌘N | Get new mail (Mailbox menu, and the toolbar button in mailboxes) |
+| ⌘F | Search mail stored on this Mac (Edit → Find in Mail…) |
 
 Every action reachable by mouse is reachable by keyboard. Shortcuts are listed in the menu bar menus.
 
@@ -141,7 +141,20 @@ Empty state (no account): "Connect an account to get your first briefing" plus a
 ### Inbox / Important / Newsletters
 Message list plus reading pane. The reading pane shows the header block, an optional AI summary block (collapsed
 to two lines and expandable), then the original body. With nothing selected it shows "No Message Selected".
-Important and Newsletters are filtered lists with the same layout. Newsletters adds a digest block at the top of the list.
+Important and Newsletters are filtered lists with the same layout. Newsletters adds a digest block at the top of the list
+(from M5). Until AI classification lands, Important is Gmail's IMPORTANT label and Newsletters is Gmail's Promotions and
+Updates categories.
+
+Mailbox states: *no account* (empty state linking to Settings → Accounts), *first download* (spinner with "Downloading
+your recent mail…"), *empty* (says what range is synced, offers "Load Older Mail"), *search results* (labelled as all mail
+on this Mac), *load error* (`SlateErrorState` with retry). A slim status strip above the list appears only when something
+needs attention: offline, sync failed, or sign-in expired (with *Reconnect…*). A "Load Older Messages" row ends the list.
+
+Reading pane (M3): header (subject, sender, To/Cc, date), then notices (parse problems, collapsible details;
+"Remote images are blocked" with *Load Remote Images*), attachment chips (open in Quick Look; downloaded on first open),
+a divider, then the body. HTML bodies render in a locked-down web view on a white page, because email HTML assumes a
+light background. Plain-text bodies use `SlateFont.body` at the readable width. Messages stored as headers only show
+"Downloading message…" and fetch their body when opened.
 
 ### Tasks / Follow-ups
 Plain grouped lists (Today, This week, Later, No date). Each row has a checkbox, title, due date and source
