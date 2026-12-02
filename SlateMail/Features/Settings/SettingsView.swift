@@ -221,48 +221,6 @@ private struct AccountsSettingsPane: View {
     }
 }
 
-// MARK: - AI
-
-private struct AISettingsPane: View {
-    var body: some View {
-        Form {
-            Section {
-                MilestoneNotice(
-                    milestone: 4,
-                    title: "AI providers",
-                    message: "Choose a provider and model, test the connection and see whether the model is available. SlateMail never switches providers or models on its own.")
-            }
-            Section("On this Mac") {
-                ForEach(AIProviderKind.allCases.filter { $0.locality == .onDevice }) { provider in
-                    providerRow(provider)
-                }
-            }
-            Section("Cloud") {
-                ForEach(AIProviderKind.allCases.filter { $0.locality == .cloud }) { provider in
-                    providerRow(provider)
-                }
-                Text("Cloud providers are off unless you enable one. Before any email content is sent, SlateMail shows exactly what will leave your Mac and asks for your consent.")
-                    .font(SlateFont.caption)
-                    .foregroundStyle(SlateColor.textSecondary)
-            }
-        }
-        .formStyle(.grouped)
-    }
-
-    private func providerRow(_ provider: AIProviderKind) -> some View {
-        LabeledContent {
-            LocalityBadge(provider.locality)
-        } label: {
-            Text(provider.displayName)
-            if let url = provider.defaultBaseURL {
-                Text(url.absoluteString)
-            } else if provider == .appleFoundationModels {
-                Text("Requires macOS 26 and Apple Intelligence")
-            }
-        }
-    }
-}
-
 // MARK: - Briefing
 
 private struct BriefingSettingsPane: View {
@@ -332,7 +290,17 @@ private struct PrivacySettingsPane: View {
                 KeyValueRow("AI provider", value: report.aiProvider?.kind.displayName ?? "None")
                 KeyValueRow("Model", value: report.aiProvider?.modelID ?? "None")
                 if let provider = report.aiProvider {
+                    if let endpoint = provider.endpoint {
+                        KeyValueRow("Sends requests to", value: endpoint)
+                    } else {
+                        KeyValueRow("Runs", value: "Inside SlateMail")
+                    }
                     LabeledContent("Processing") { LocalityBadge(provider.kind.locality) }
+                    if provider.kind.locality == .cloud {
+                        KeyValueRow("Cloud consent", value: provider.hasCloudConsent ? "Given for this model" : "Not given",
+                                    systemImage: provider.hasCloudConsent ? "checkmark.circle" : "exclamationmark.triangle",
+                                    tint: provider.hasCloudConsent ? SlateColor.textSecondary : SlateColor.warning)
+                    }
                 } else {
                     KeyValueRow("Processing", value: "No AI processing")
                 }
@@ -424,7 +392,7 @@ private struct StoredDataSection: View {
         .confirmationDialog("Erase all local data?", isPresented: $confirmsErase) {
             Button("Erase", role: .destructive) { Task { await environment.eraseAllLocalData() } }
         } message: {
-            Text("Your account is disconnected (SlateMail's access is revoked), and all email cached on this Mac, downloaded attachments, AI-generated data and the encryption key are permanently deleted. This can't be undone. Email on your provider's servers is not affected.")
+            Text("Your account is disconnected (SlateMail's access is revoked), and all email cached on this Mac, downloaded attachments, AI-generated data, AI settings and API keys, and the encryption key are permanently deleted. This can't be undone. Email on your provider's servers is not affected.")
         }
     }
 }

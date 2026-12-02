@@ -7,7 +7,7 @@ A milestone is complete only when its functionality is implemented, built and te
 | 1 | Foundation and design | Implemented (visual polish ongoing) |
 | 2 | Local storage and security | Implemented |
 | 3 | Gmail integration | **Implemented and unit-tested; end-to-end sign-in awaits your OAuth client ID** |
-| 4 | AI infrastructure | Not started |
+| 4 | AI infrastructure | **Implemented and tested; live-tested with Jan** |
 | 5 | AI features | Not started |
 | 6 | Morning briefing | Not started |
 | 7 | Native macOS experience | Partly started (launch at login, keyboard shortcuts) |
@@ -122,8 +122,54 @@ Known issues:
 - In Testing mode, Google ends the sign-in after 7 days. SlateMail explains this and offers Reconnect, which keeps local data.
 
 ## Milestone 4 — AI infrastructure
-Provider abstraction, an OpenAI-compatible client for Jan, Ollama, LM Studio and OpenRouter, and Foundation Models (macOS 26+). Manual model selection, connection testing, availability indicators, cloud consent flow.
-**Testing note:** only Jan is installed locally. At the start of M4 the agent will pause and ask the user to start Jan with a model loaded.
+
+Done:
+- **`SlateMailAI` module** (see ARCHITECTURE.md §9): `AIProvider` protocol and typed `AIProviderError`; one
+  `OpenAICompatibleClient` shared by `LocalHTTPProvider` (Jan, Ollama, LM Studio, with each runtime's model-listing quirks)
+  and `OpenRouterProvider`; `AppleFoundationModelsProvider` behind `#available(macOS 26, *)` with a runtime eligibility check;
+  `AIRouter` (selected provider and model only, consent-gated cloud, opt-in one-off cloud offers bound to a single request);
+  `CloudDisclosure` (versioned); `ConnectionTest`; `ContextBuilder` (token-budgeted, citable context from local mail);
+  `JSONSchema` + `StructuredOutput` (validation, unknown-reference rejection).
+- **Persistence:** migration `v3-ai-provider-config` (consent per model and disclosure version, zero-data-retention flag,
+  one config per kind), `AIProviderConfigRecord` / `AIProviderConfigStore`, and `MailStore` reads for context
+  (`messages(ids:)`, `messages(threadID:)`, `searchMessageIDs`).
+- **Domain:** `CloudFallbackPolicy` preference (default `.never`); `SelectedAIProvider` carries the endpoint and the
+  zero-data-retention flag; `PrivacyReport` states the provider, model, endpoint, locality and fallback policy.
+- **App:** `AIController`; Settings → AI replaces its milestone notice with the real UI (provider groups, loopback-only
+  base URL editing, Keychain API keys, model picker with load state, Test Connection, Use / Turn Off AI, OpenRouter key,
+  model filter, zero-data-retention toggle, per-model provider privacy information, consent sheet, withdraw consent,
+  fallback preference). The Privacy pane shows endpoint and consent. "Erase All Local Data" also deletes AI API keys.
+- **Network entitlement:** the sandboxed app has only `com.apple.security.network.client` (plus the existing user-selected
+  read-only files). Loopback needs nothing more: no `network.server`, no ATS exception (ATS exempts IP literals and `localhost`).
+  Verified: in the sandboxed Debug build, Settings → AI → Test Connection for Jan logged `jan GET /v1/models → 200` and
+  "Connection test for jan: available". (That run didn't include the one-word completion; the completion path was
+  verified by the live package test below and uses the same outgoing connection.)
+- **Tests:** 192 passing (76 new): HTTP client, model listing (Jan, Ollama, LM Studio, OpenRouter), error mapping
+  (connection refused, timeout, 401, unknown or unloaded model, 429 with `Retry-After`, context overflow, 5xx, wrong
+  endpoint, unreadable and empty responses, errors inside a 200, credits, data policy, offline), the `response_format`
+  retry, loopback validation, OpenRouter data-policy parameters and privacy information, the router (no silent fallback,
+  consent per model and version, offer gating, grant binding), the config store, the context builder (budgets,
+  truncation, omission, quote stripping, delimiter forgery, FTS/thread/recent selection) and structured-output validation.
+- **Live test with Jan** (Jan-v3.5-4B-Q4_K_XL, Local API Server at `127.0.0.1:1337`, no API key):
+  `SLATEMAIL_LIVE_JAN=1 swift test --package-path Packages/SlateMailKit --disable-keychain --filter LiveJan` passed:
+  the connection test listed the model and got an answer in under a second, and a JSON-schema request over two sample
+  emails returned valid JSON whose refs resolved to the context. The run surfaced two Jan quirks, now handled and tested:
+  Jan lists its embedding model (`sentence-transformer-mini`) as a model, and reports an unknown model as
+  `400 unknown engine route`.
+
+Deferred:
+- User-facing AI features (summaries, tasks, assistant, briefing generation): Milestone 5 and 6. No feature sends email
+  content to any provider yet; only Test Connection's fixed prompt reaches a model.
+- Streaming responses and cancellation UI.
+- OpenRouter live testing (needs your API key, only if you want it tested). Ollama, LM Studio and Apple Foundation Models
+  are unit-tested only: Ollama and LM Studio aren't installed here.
+- Non-loopback ("on your network") AI servers.
+
+Known issues:
+- Token counts are estimates (no tokenizer ships with the app); budgets leave headroom.
+- Model quality: in the live test the 4B model also flagged a newsletter as needing action. Prompting and evaluation are
+  Milestone 5 work; the pipeline itself validated the answer correctly.
+- The Settings → AI layout needs your visual review (the agent can't take screenshots).
 
 ## Milestones 5–9
 See the brief. Each will get a section here when started.

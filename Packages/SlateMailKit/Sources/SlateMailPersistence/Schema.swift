@@ -196,6 +196,19 @@ enum Schema {
             try db.create(index: "message_accountId_date", on: "message", columns: ["accountId", "date"])
         }
 
+        // Milestone 4: AI provider configuration.
+        migrator.registerMigration("v3-ai-provider-config") { db in
+            try db.alter(table: "aiProviderConfig") { t in
+                // Cloud consent covers one model and one version of the disclosure text. Changing either needs consent again.
+                t.add(column: "cloudConsentModelID", .text)
+                t.add(column: "cloudConsentVersion", .integer)
+                // OpenRouter: only route to zero-data-retention endpoints.
+                t.add(column: "requiresZeroDataRetention", .boolean).notNull().defaults(to: false)
+            }
+            // One configuration per provider kind.
+            try db.create(index: "aiProviderConfig_kind", on: "aiProviderConfig", columns: ["kind"], unique: true)
+        }
+
         return migrator
     }
 

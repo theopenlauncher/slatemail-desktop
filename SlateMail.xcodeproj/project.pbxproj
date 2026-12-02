@@ -14,6 +14,7 @@
 		5A7E0000000000000000B004 /* SlateMailPersistence in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D004 /* SlateMailPersistence */; };
 		5A7E0000000000000000B005 /* SlateMailEmail in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D005 /* SlateMailEmail */; };
 		5A7E0000000000000000B006 /* SlateMailGmail in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D006 /* SlateMailGmail */; };
+		5A7E0000000000000000B007 /* SlateMailAI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A7E0000000000000000D007 /* SlateMailAI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +43,7 @@
 				5A7E0000000000000000B004 /* SlateMailPersistence in Frameworks */,
 				5A7E0000000000000000B005 /* SlateMailEmail in Frameworks */,
 				5A7E0000000000000000B006 /* SlateMailGmail in Frameworks */,
+				5A7E0000000000000000B007 /* SlateMailAI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -101,6 +103,7 @@
 				5A7E0000000000000000D004 /* SlateMailPersistence */,
 				5A7E0000000000000000D005 /* SlateMailEmail */,
 				5A7E0000000000000000D006 /* SlateMailGmail */,
+				5A7E0000000000000000D007 /* SlateMailAI */,
 			);
 			productName = SlateMail;
 			productReference = E8EC507E30BF12FC001AE9E7 /* SlateMail.app */;
@@ -410,6 +413,10 @@
 		5A7E0000000000000000D006 /* SlateMailGmail */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SlateMailGmail;
+		};
+		5A7E0000000000000000D007 /* SlateMailAI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlateMailAI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

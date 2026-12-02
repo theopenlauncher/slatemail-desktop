@@ -37,6 +37,26 @@ public struct BriefingSchedule: Codable, Equatable, Sendable {
     public static let `default` = BriefingSchedule()
 }
 
+/// What SlateMail may do when the selected on-device AI provider fails.
+///
+/// Cloud is never used automatically. With `.askEachTime`, the error offers a one-off cloud run that the user must
+/// approve after seeing exactly what would leave the Mac; that approval is never remembered.
+public enum CloudFallbackPolicy: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// Never mention cloud when local AI fails. The default.
+    case never
+    /// Offer to run that one request with the configured cloud provider, after consent.
+    case askEachTime
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .never: "Never offer cloud"
+        case .askEachTime: "Offer cloud and ask each time"
+        }
+    }
+}
+
 /// Every non-sensitive, user-facing preference.
 ///
 /// Never add secrets or email-derived data here: this value is persisted in `UserDefaults`.
@@ -48,22 +68,26 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var appearance: AppearancePreference
     public var briefingSchedule: BriefingSchedule
     public var showsAssistantPanel: Bool
+    /// Whether a failing on-device provider may offer a one-off cloud run (always with consent).
+    public var cloudFallback: CloudFallbackPolicy
 
     public init(
         appearance: AppearancePreference = .dark,
         briefingSchedule: BriefingSchedule = .default,
-        showsAssistantPanel: Bool = false
+        showsAssistantPanel: Bool = false,
+        cloudFallback: CloudFallbackPolicy = .never
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.appearance = appearance
         self.briefingSchedule = briefingSchedule
         self.showsAssistantPanel = showsAssistantPanel
+        self.cloudFallback = cloudFallback
     }
 
     public static let `default` = AppPreferences()
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, appearance, briefingSchedule, showsAssistantPanel
+        case schemaVersion, appearance, briefingSchedule, showsAssistantPanel, cloudFallback
     }
 
     public init(from decoder: any Decoder) throws {
@@ -73,5 +97,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         appearance = try container.decodeIfPresent(AppearancePreference.self, forKey: .appearance) ?? defaults.appearance
         briefingSchedule = try container.decodeIfPresent(BriefingSchedule.self, forKey: .briefingSchedule) ?? defaults.briefingSchedule
         showsAssistantPanel = try container.decodeIfPresent(Bool.self, forKey: .showsAssistantPanel) ?? defaults.showsAssistantPanel
+        cloudFallback = try container.decodeIfPresent(CloudFallbackPolicy.self, forKey: .cloudFallback) ?? defaults.cloudFallback
     }
 }

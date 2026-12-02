@@ -28,7 +28,8 @@ public struct PrivacyReport: Equatable, Sendable {
     public let aiProvider: SelectedAIProvider?
     public let statements: [Statement]
 
-    public init(account: ConnectedAccount?, aiProvider: SelectedAIProvider?, storesEmailLocally: Bool) {
+    public init(account: ConnectedAccount?, aiProvider: SelectedAIProvider?, storesEmailLocally: Bool,
+                cloudFallback: CloudFallbackPolicy = .never) {
         self.account = account
         self.aiProvider = aiProvider
 
@@ -53,23 +54,44 @@ public struct PrivacyReport: Equatable, Sendable {
         case nil:
             statements.append(.init(
                 id: "ai",
-                title: "No AI provider configured",
-                detail: "No email content is sent to any AI model, local or cloud.",
+                title: "AI is off",
+                detail: "No AI provider is selected, so no email content is sent to any AI model, local or cloud.",
                 status: .good))
         case let provider? where provider.kind.locality == .onDevice:
+            let route = provider.endpoint.map { " through its local server at \($0)" } ?? ", inside SlateMail"
             statements.append(.init(
                 id: "ai",
                 title: "AI runs on this Mac",
-                detail: "\(provider.kind.displayName) (\(provider.modelID)) processes email content locally. "
-                    + "SlateMail does not send email content to a cloud AI provider.",
+                detail: "When you use AI features, \(provider.kind.displayName) (\(provider.modelID)) processes the email content "
+                    + "they need on this Mac\(route). SlateMail only allows on-device providers to use addresses on this Mac.",
                 status: .good))
         case let provider?:
+            let zdr = provider.requiresZeroDataRetention ? " and only zero-data-retention endpoints" : ""
             statements.append(.init(
                 id: "ai",
-                title: "Cloud AI enabled",
-                detail: "Selected email content is sent to \(provider.kind.displayName) (\(provider.modelID)) for processing. "
-                    + "Retention and training policies depend on the model's upstream provider.",
+                title: "Cloud AI selected",
+                detail: "When you use AI features, the email content they need is sent to \(provider.kind.displayName), which passes it "
+                    + "to the company running \(provider.modelID). SlateMail asks \(provider.kind.displayName) to use only providers "
+                    + "that don't collect your data\(zdr). Retention policies differ between providers; see Settings → AI.",
                 status: .attention))
+        }
+
+        if aiProvider?.kind.locality != .cloud {
+            switch cloudFallback {
+            case .never:
+                statements.append(.init(
+                    id: "cloudFallback",
+                    title: "Cloud AI is never used automatically",
+                    detail: "If AI on this Mac fails, SlateMail shows the error. It doesn't switch to a cloud provider or another model.",
+                    status: .good))
+            case .askEachTime:
+                statements.append(.init(
+                    id: "cloudFallback",
+                    title: "Cloud AI may be offered when local AI fails",
+                    detail: "If AI on this Mac fails and a cloud provider is set up, SlateMail can offer to send that one request "
+                        + "to the cloud. It shows what would be sent and does nothing without your approval.",
+                    status: .neutral))
+            }
         }
 
         statements.append(.init(

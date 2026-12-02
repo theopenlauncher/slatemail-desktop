@@ -75,7 +75,7 @@ struct PrivacyReportTests {
     @Test func freshInstallMakesNoExternalClaims() {
         let report = PrivacyReport(account: nil, aiProvider: nil, storesEmailLocally: false)
         let ai = try! #require(report.statements.first { $0.id == "ai" })
-        #expect(ai.title == "No AI provider configured")
+        #expect(ai.title == "AI is off")
         #expect(ai.status == .good)
         #expect(report.statements.first { $0.id == "storage" }?.title == "No email stored")
     }
@@ -98,5 +98,44 @@ struct PrivacyReportTests {
             aiProvider: SelectedAIProvider(kind: .jan, modelID: "llama", hasCloudConsent: false),
             storesEmailLocally: false)
         #expect(report.statements.first { $0.id == "ai" }?.title == "AI runs on this Mac")
+    }
+
+    @Test func localProviderNamesEndpointAndModel() {
+        let report = PrivacyReport(
+            account: nil,
+            aiProvider: SelectedAIProvider(kind: .jan, modelID: "qwen3-4b", hasCloudConsent: false,
+                                           endpoint: "http://127.0.0.1:1337/v1"),
+            storesEmailLocally: true)
+        let ai = report.statements.first { $0.id == "ai" }
+        #expect(ai?.detail.contains("qwen3-4b") == true)
+        #expect(ai?.detail.contains("http://127.0.0.1:1337/v1") == true)
+        #expect(report.statements.first { $0.id == "cloudFallback" }?.title == "Cloud AI is never used automatically")
+    }
+
+    @Test func cloudFallbackPolicyIsReported() {
+        let report = PrivacyReport(
+            account: nil,
+            aiProvider: SelectedAIProvider(kind: .ollama, modelID: "llama3.2", hasCloudConsent: false),
+            storesEmailLocally: false, cloudFallback: .askEachTime)
+        let fallback = report.statements.first { $0.id == "cloudFallback" }
+        #expect(fallback?.status == .neutral)
+        #expect(fallback?.detail.contains("approval") == true)
+    }
+
+    @Test func zeroDataRetentionIsMentionedOnlyWhenRequired() {
+        let on = PrivacyReport(account: nil, aiProvider: SelectedAIProvider(
+            kind: .openRouter, modelID: "a/b", hasCloudConsent: true, requiresZeroDataRetention: true), storesEmailLocally: false)
+        let off = PrivacyReport(account: nil, aiProvider: SelectedAIProvider(
+            kind: .openRouter, modelID: "a/b", hasCloudConsent: true), storesEmailLocally: false)
+        #expect(on.statements.first { $0.id == "ai" }?.detail.contains("zero-data-retention") == true)
+        #expect(off.statements.first { $0.id == "ai" }?.detail.contains("zero-data-retention") == false)
+        #expect(on.statements.contains { $0.id == "cloudFallback" } == false)
+    }
+
+    @Test func olderPreferencesDecodeWithCloudFallbackOff() throws {
+        let json = #"{"schemaVersion":1,"appearance":"light"}"#
+        let preferences = try JSONDecoder().decode(AppPreferences.self, from: Data(json.utf8))
+        #expect(preferences.cloudFallback == .never)
+        #expect(AppPreferences.default.cloudFallback == .never)
     }
 }

@@ -43,6 +43,7 @@ Packages/SlateMailKit/     Local Swift package: every platform-independent and r
   Sources/SlateMailPersistence   Encrypted GRDB/SQLCipher database, migrations, stores.
   Sources/SlateMailEmail         MailProvider protocol, MIME helpers, sync engine, attachments, safe HTML.
   Sources/SlateMailGmail         Gmail REST provider and Google OAuth (PKCE).
+  Sources/SlateMailAI            AI providers, router and cloud consent, context builder, structured output.
   Tests/                         Unit tests (swift-testing)
 Config/                    SlateMail.xcconfig + Info.plist additions; gitignored Secrets.xcconfig holds the OAuth client ID
 Packages/GRDB/             Vendored GRDB configured for SQLCipher. Never edit by hand; regenerate with Scripts/vendor-grdb.sh

@@ -87,10 +87,17 @@ public struct SelectedAIProvider: Equatable, Sendable {
     public let modelID: String
     /// Whether the user has acknowledged the cloud disclosure. Always `true` for on-device providers.
     public let hasCloudConsent: Bool
+    /// Where requests go: a loopback URL for local servers, the provider's API for cloud, `nil` in-process.
+    public let endpoint: String?
+    /// Cloud only: requests are restricted to zero-data-retention endpoints.
+    public let requiresZeroDataRetention: Bool
 
-    public init(kind: AIProviderKind, modelID: String, hasCloudConsent: Bool) {
+    public init(kind: AIProviderKind, modelID: String, hasCloudConsent: Bool, endpoint: String? = nil,
+                requiresZeroDataRetention: Bool = false) {
         self.kind = kind
         self.modelID = modelID
         self.hasCloudConsent = kind.locality == .onDevice ? true : hasCloudConsent
+        self.endpoint = endpoint
+        self.requiresZeroDataRetention = requiresZeroDataRetention
     }
 }

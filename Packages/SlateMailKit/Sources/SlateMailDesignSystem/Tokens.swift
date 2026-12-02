@@ -70,6 +70,12 @@ public enum SlateLayout {
     public static let inspectorIdealWidth: CGFloat = 320
     public static let windowMinWidth: CGFloat = 900
     public static let windowMinHeight: CGFloat = 560
+    /// Text fields and pickers inside Settings rows.
+    public static let settingsFieldMaxWidth: CGFloat = 260
+    /// Sheets presented from Settings (e.g. the cloud consent step).
+    public static let settingsSheetWidth: CGFloat = 480
+    /// Scrolling text inside a Settings sheet.
+    public static let settingsSheetTextMaxHeight: CGFloat = 260
 }
 
 // MARK: - Typography

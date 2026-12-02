@@ -74,6 +74,33 @@ public struct MailStore: Sendable {
         try writer.read { try MessageRecord.fetchOne($0, key: id) }
     }
 
+    /// Messages with the given IDs, in the order requested. Unknown IDs are skipped.
+    public func messages(ids: [String]) throws -> [MessageRecord] {
+        let found = try writer.read { try MessageRecord.fetchAll($0, keys: ids) }
+        let byID = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// Every stored message of a thread, oldest first.
+    public func messages(threadID: String) throws -> [MessageRecord] {
+        try writer.read { db in
+            try MessageRecord.filter(Column("threadId") == threadID).order(Column("date")).fetchAll(db)
+        }
+    }
+
+    /// Full-text search returning message IDs, best match first. Empty for queries with no searchable words.
+    public func searchMessageIDs(_ text: String, limit: Int = 100) throws -> [String] {
+        guard let pattern = FTS5Pattern(matchingAllPrefixesIn: text) else { return [] }
+        return try writer.read { db in
+            try String.fetchAll(db, sql: """
+                SELECT message.id FROM message
+                JOIN messageFts ON messageFts.rowid = message.rowid AND messageFts MATCH ?
+                ORDER BY bm25(messageFts), message.date DESC
+                LIMIT ?
+                """, arguments: [pattern, limit])
+        }
+    }
+
     /// Full-text search over subject, sender, snippet and body. Each word matches as a prefix.
     /// Returns an empty array for queries with no searchable words.
     public func search(_ text: String, limit: Int = 100) throws -> [MessageSummary] {

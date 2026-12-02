@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "SlateMailPersistence", targets: ["SlateMailPersistence"]),
         .library(name: "SlateMailEmail", targets: ["SlateMailEmail"]),
         .library(name: "SlateMailGmail", targets: ["SlateMailGmail"]),
+        .library(name: "SlateMailAI", targets: ["SlateMailAI"]),
     ],
     dependencies: [
         // Vendored, SQLCipher-enabled GRDB. See Packages/GRDB/VENDORED.md.
@@ -42,6 +43,13 @@ let package = Package(
         .target(
             name: "SlateMailGmail",
             dependencies: ["SlateMailDomain", "SlateMailSecurity", "SlateMailEmail"]),
+        // AI providers (Jan, Ollama, LM Studio, OpenRouter, Apple Foundation Models), router, context and structured output.
+        .target(
+            name: "SlateMailAI",
+            dependencies: ["SlateMailDomain", "SlateMailSecurity", "SlateMailPersistence"]),
+        .testTarget(
+            name: "SlateMailAITests",
+            dependencies: ["SlateMailAI", "SlateMailPersistence", "SlateMailSecurity", "SlateMailDomain"]),
         .testTarget(
             name: "SlateMailEmailTests",
             dependencies: ["SlateMailEmail", "SlateMailPersistence", "SlateMailSecurity", "SlateMailDomain"]),

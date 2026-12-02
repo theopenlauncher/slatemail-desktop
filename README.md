@@ -4,7 +4,7 @@
 
 SlateMail is a native macOS email companion. It connects directly to your email account and adds an AI layer for understanding your mail: summaries, a morning briefing, tasks and follow-ups, and an assistant you can question. AI runs locally by default. SlateMail does not replace your email provider, and there is no SlateMail server or account.
 
-> Status: early development. Milestones 1–3 are implemented: app shell, design system, encrypted local storage, and read-only Gmail sync. AI is not connected yet. See [ROADMAP.md](ROADMAP.md).
+> Status: early development. Milestones 1–4 are implemented: app shell, design system, encrypted local storage, read-only Gmail sync, and AI provider setup (Jan, Ollama, LM Studio, Apple Foundation Models, OpenRouter). AI features that use your email arrive in Milestone 5. See [ROADMAP.md](ROADMAP.md).
 
 ## Requirements
 
@@ -39,13 +39,21 @@ In Xcode: *Product → Scheme → Edit Scheme → Run → Arguments* → add `-S
 swift test --package-path Packages/SlateMailKit --disable-keychain
 ```
 
+A live test against a running Jan server is skipped unless you ask for it (start Jan's Local API Server first):
+
+```bash
+SLATEMAIL_LIVE_JAN=1 swift test --package-path Packages/SlateMailKit --disable-keychain --filter LiveJan
+```
+
+Optional: `SLATEMAIL_LIVE_JAN_MODEL` (defaults to the first model Jan lists), `SLATEMAIL_LIVE_JAN_URL`, `SLATEMAIL_LIVE_JAN_KEY`.
+
 `--disable-keychain` only stops SwiftPM from looking up GitHub credentials when it downloads the SQLCipher binary. The Keychain tests still use the real Keychain.
 
 ## Project layout
 
 ```
 SlateMail/                  App target: App/ (composition, scenes, menus) and Features/
-Packages/SlateMailKit/      Domain, DesignSystem, Settings, Security, Persistence, Email, Gmail modules plus tests
+Packages/SlateMailKit/      Domain, DesignSystem, Settings, Security, Persistence, Email, Gmail, AI modules plus tests
 Config/                     Build settings (SlateMail.xcconfig, Info.plist additions); your Secrets.xcconfig goes here
 Packages/GRDB/              Vendored GRDB.swift configured for SQLCipher (see VENDORED.md)
 AGENTS.md                   Rules for contributors and coding agents
@@ -81,6 +89,18 @@ SlateMail signs in to Gmail with **your own** Google Cloud OAuth client. Nothing
 Your refresh token is stored only in your Keychain. **Disconnect…** revokes SlateMail's access at Google and deletes the mail, attachments and AI data cached for the account. You can also remove access at <https://myaccount.google.com/permissions>.
 
 > If macOS asks for Keychain access after a rebuild, choose **Always Allow**. Ad-hoc ("Sign to Run Locally") builds change their code signature on each build. Setting a development team in Xcode stops the prompts. See ARCHITECTURE.md §7.
+
+## Setting up AI
+
+Open **Settings → AI** (⌘,). Click a provider to expand it, choose a model, click **Test Connection**, then **Use …**. SlateMail only uses the provider and model you pick, and never switches on its own.
+
+- **Jan** (default `http://127.0.0.1:1337/v1`): download a model in Jan's Hub, then in Jan open **Settings → Local API Server** and click **Start Server**. Loading a model in Jan doesn't start this server. If you set an API key there, enter the same key in SlateMail.
+- **Ollama** (`http://127.0.0.1:11434/v1`): start Ollama and pull a model (`ollama pull llama3.2`).
+- **LM Studio** (`http://127.0.0.1:1234/v1`): load a model and start the server in the Developer tab.
+- **Apple Foundation Models**: macOS 26 with Apple Intelligence turned on.
+- **OpenRouter** (cloud): paste an API key from <https://openrouter.ai/keys> (stored only in your Keychain), choose a model, review who can run it, and accept the disclosure. SlateMail asks OpenRouter to avoid providers that collect data, and optionally to use only zero-data-retention endpoints.
+
+On-device providers must use an address on this Mac (127.0.0.1, localhost or ::1).
 
 ## Privacy
 
