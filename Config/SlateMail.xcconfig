@@ -9,7 +9,7 @@
 // installed app is not a secret in the cryptographic sense, but it identifies your personal Google Cloud
 // project, so it stays out of the repository.
 
-GOOGLE_OAUTH_CLIENT_ID =
-GOOGLE_OAUTH_REVERSED_CLIENT_ID =
+GOOGLE_OAUTH_CLIENT_ID =575028012228-ka1v46cplrn53k1u3natie6577klccd1.apps.googleusercontent.com
+GOOGLE_OAUTH_REVERSED_CLIENT_ID =com.googleusercontent.apps.575028012228.ka1v46cplrn53k1u3natie6577klccd1
 
 #include? "Secrets.xcconfig"
